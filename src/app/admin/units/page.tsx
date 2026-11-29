@@ -1,28 +1,29 @@
 // Responsive contract: header (PageHero) stacks title over the New Unit action on phones and
-// shares a row from sm up. The units list below is a List of rows on phones and a Table from md.
-// Server-paginated (PAGE_SIZE per page via `?page=`): the list sits in a <Suspense> keyed by page
-// whose fallback is a RowsSkeleton (with the select-all checkbox column), so every page change
-// shows the skeleton; selection is per page. ServerPagination sits under the list.
+// shares a row from sm up. Units are Cards in a reflowing Grid (min 280px, max 3 columns), like
+// the residences page: one column at 390, up to three at 1280 (see UnitsPageClient, UnitCard).
+// Search field (ListSearch, `?q=`) under the hero: unit name, type, floor or residence name,
+// every word must match; no matches shows NoSearchResults.
+// Server-paginated (PAGE_SIZE per page via `?page=`): the grid sits in a <Suspense> keyed by
+// query + page
+// whose fallback is a CardGridSkeleton, so every page change shows the skeleton; selection is
+// per page. ServerPagination sits under the grid.
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import type { Unit } from "@/types";
 import UnitsPageClient from "@/components/admin/UnitsPageClient";
+import type { UnitCardData } from "@/components/admin/UnitCard";
 import PageHero from "@/components/admin/PageHero";
-import RowsSkeleton from "@/components/admin/RowsSkeleton";
+import { CardGridSkeleton } from "@/components/admin/PageSkeletons";
 import ServerPagination from "@/components/admin/ServerPagination";
 import PageOutOfRange from "@/components/admin/PageOutOfRange";
 import { PAGE_SIZE, pageRange, parsePage } from "@/lib/pagination";
+import ListSearch from "@/components/admin/ListSearch";
+import NoSearchResults from "@/components/admin/NoSearchResults";
+import { ids, listHref, parseSearch, searchWords, wordFilter } from "@/lib/search";
 
 export const metadata: Metadata = { title: "Units" };
-
-interface UnitRow extends Unit {
-  residences: { name: string } | null;
-}
-
-const UNIT_COLUMNS = [2, 2, 1, 1, 1.2, 1.2];
 
 export default async function UnitsPage({
   searchParams,
@@ -31,6 +32,7 @@ export default async function UnitsPage({
 }) {
   const sp = await searchParams;
   const page = parsePage(sp.page);
+  const q = parseSearch(sp.q);
 
   return (
     <div className="flex flex-col gap-6">
@@ -46,28 +48,38 @@ export default async function UnitsPage({
           />
         }
       />
-      <Suspense key={`${page}`} fallback={<RowsSkeleton rows={8} hasCheckbox columns={UNIT_COLUMNS} />}>
-        <UnitsResults page={page} />
+      <ListSearch label="Search units" placeholder="Search by name, type, floor or residence" />
+      <Suspense key={`${q}-${page}`} fallback={<CardGridSkeleton cards={6} />}>
+        <UnitsResults q={q} page={page} />
       </Suspense>
     </div>
   );
 }
 
-async function UnitsResults({ page }: { page: number }) {
+async function UnitsResults({ q, page }: { q: string; page: number }) {
   const [from, to] = pageRange(page);
   const supabase = await createClient();
-  const { data, count } = await supabase
+  let query = supabase
     .from("units")
-    .select("*, residences(name)", { count: "exact" })
-    .order("name")
-    .range(from, to);
+    .select("*, residences(name), unit_images(image_url, is_cover, sort_order)", { count: "exact" })
+    .order("name");
+  for (const word of searchWords(q)) {
+    const { data: residences } = await supabase.from("residences").select("id").ilike("name", `%${word}%`);
+    query = query.or(
+      wordFilter(word, ["name", "unit_type", "floor_location"], [{ idColumn: "residence_id", ids: ids(residences) }]),
+    );
+  }
+  const { data, count } = await query.range(from, to);
 
-  const units = (data ?? []) as UnitRow[];
+  const units = (data ?? []) as UnitCardData[];
   const total = count ?? 0;
 
   // Past the last page: PostgREST returns an error and no rows for an out-of-range .range().
   if (units.length === 0 && page > 1) {
-    return <PageOutOfRange href="/admin/units" noun="units" />;
+    return <PageOutOfRange href={listHref("/admin/units", { q })} noun="units" />;
+  }
+  if (units.length === 0 && q) {
+    return <NoSearchResults query={q} noun="units" clearHref="/admin/units" />;
   }
 
   return (

@@ -1,31 +1,25 @@
 "use client";
 
 // Responsive contract (test widths 390 and 1280, no horizontal page scroll at 390):
-// - Phones (<md): a "Select all" row, then a List of unit rows (checkbox, name, meta line,
-//   availability badge + price; tap opens the editor). Only this "Select all" is visible.
-// - md+: an Astryx Table with the select-all checkbox in its header row.
+// - A "Select all" row, then the units as Cards in a reflowing Grid (min 280px, max 3
+//   columns), like the residences page: one column at 390, up to three at 1280.
 // - The bulk action bar ("N selected", Mark Available / Mark Unavailable, Clear) wraps on phones.
-// - Rows come one server page at a time, so selection is per page. While a bulk update and the
-//   router.refresh() that reloads the page run, the affected rows show a Skeleton in place of
-//   their availability badge and the list is aria-busy.
+// - Cards come one server page at a time, so selection is per page. While a bulk update and the
+//   router.refresh() that reloads the page run, the affected cards show a Skeleton in place of
+//   their availability badge and the grid is aria-busy.
 import { useState, useCallback, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
-import { Table, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Grid } from "@astryxdesign/core/Grid";
 import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
 import { BedDouble, Plus } from "lucide-react";
-import UnitTableRows, { UnitListRows } from "@/components/admin/UnitTableRows";
-import type { Unit } from "@/types";
-
-interface UnitRow extends Unit {
-  residences: { name: string } | null;
-}
+import UnitCard, { type UnitCardData } from "@/components/admin/UnitCard";
 
 interface Props {
-  units: UnitRow[];
+  units: UnitCardData[];
 }
 
 export default function UnitsPageClient({ units }: Props) {
@@ -137,35 +131,22 @@ export default function UnitsPageClient({ units }: Props) {
         </div>
       )}
 
-      {/* Phones: select-all row + List */}
-      <div className="md:hidden" aria-busy={isBusy || undefined}>
-        <div className="border-b border-border pb-2">
-          <CheckboxInput value={selectAllValue} onChange={handleToggleAll} label="Select all" />
-        </div>
-        <UnitListRows units={units} selectedIds={selectedIds} onToggle={handleToggle} busyIds={busyIds} />
+      <div className="border-b border-border pb-2">
+        <CheckboxInput value={selectAllValue} onChange={handleToggleAll} label="Select all" />
       </div>
 
-      {/* md+: Table */}
-      <div
-        className="hidden md:block rounded-lg border border-border bg-card overflow-hidden"
-        aria-busy={isBusy || undefined}
-      >
-        <Table hasHover>
-          <TableHeader>
-            <TableRow isHeaderRow>
-              <TableHeaderCell className="w-10">
-                <CheckboxInput value={selectAllValue} onChange={handleToggleAll} label="Select all" isLabelHidden />
-              </TableHeaderCell>
-              <TableHeaderCell>Name</TableHeaderCell>
-              <TableHeaderCell>Residence</TableHeaderCell>
-              <TableHeaderCell>Type</TableHeaderCell>
-              <TableHeaderCell>Capacity</TableHeaderCell>
-              <TableHeaderCell>Price/Night</TableHeaderCell>
-              <TableHeaderCell>Status</TableHeaderCell>
-            </TableRow>
-          </TableHeader>
-          <UnitTableRows units={units} selectedIds={selectedIds} onToggle={handleToggle} busyIds={busyIds} />
-        </Table>
+      <div aria-busy={isBusy || undefined}>
+        <Grid columns={{ minWidth: 280, max: 3 }} gap={4}>
+          {units.map((unit) => (
+            <UnitCard
+              key={unit.id}
+              unit={unit}
+              isSelected={selectedIds.has(unit.id)}
+              onToggle={handleToggle}
+              isBusy={busyIds?.has(unit.id) ?? false}
+            />
+          ))}
+        </Grid>
       </div>
     </div>
   );
