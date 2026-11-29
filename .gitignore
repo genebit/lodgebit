@@ -72,3 +72,5 @@ node_modules/
 /themes/*/sheet*.png
 /themes/*/sheet*.html
 /themes/*/*.pictures.json
+
+graphify-out
