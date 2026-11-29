@@ -1,0 +1,134 @@
+{
+  "name": "lodgebit",
+  "like": "neutral",
+  "mode": "both",
+  "settings": [
+    {
+      "thing": "font",
+      "value": "system",
+      "source": "dial"
+    },
+    {
+      "thing": "spacing",
+      "value": "roomy",
+      "source": "dial"
+    },
+    {
+      "thing": "text-size",
+      "value": "large",
+      "source": "dial"
+    },
+    {
+      "thing": "accent",
+      "value": "#075056",
+      "source": "dial"
+    },
+    {
+      "thing": "neutral",
+      "value": "#16232A",
+      "source": "dial"
+    },
+    {
+      "thing": "--color-accent",
+      "value": "#008791",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "--color-background-body",
+      "value": "#E4EEF0",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-text-primary",
+      "value": "#16232A",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-text-primary",
+      "value": "#E4EEF0",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "--font-family-body",
+      "value": "var(--font-gabarito, -apple-system), -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+      "source": "token"
+    },
+    {
+      "thing": "--font-family-heading",
+      "value": "var(--font-gabarito, -apple-system), -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+      "source": "token"
+    },
+    {
+      "thing": "--color-accent-muted",
+      "value": "#CBE3E5",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-background-surface",
+      "value": "#1B2B33",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "--color-background-card",
+      "value": "#22353F",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "spacing",
+      "value": "spacious",
+      "source": "dial",
+      "on": "inputs"
+    },
+    {
+      "thing": "spacing",
+      "value": "spacious",
+      "source": "dial",
+      "on": "side-nav-item"
+    },
+    {
+      "thing": "--size-element-md",
+      "value": "44px",
+      "source": "token",
+      "on": "inputs"
+    },
+    {
+      "thing": "--size-element-md",
+      "value": "44px",
+      "source": "token",
+      "on": "side-nav-item"
+    },
+    {
+      "thing": "background-color",
+      "value": "#16232A",
+      "source": "property",
+      "on": "app-shell",
+      "when": "variant:elevated",
+      "mode": "dark"
+    },
+    {
+      "thing": "background-color",
+      "value": "#16232A",
+      "source": "property",
+      "on": "app-shell-header",
+      "when": "variant:elevated",
+      "mode": "dark"
+    },
+    {
+      "thing": "background-color",
+      "value": "#16232A",
+      "source": "property",
+      "on": "app-shell-sidenav",
+      "when": "variant:elevated",
+      "mode": "dark"
+    }
+  ],
+  "lifted": [],
+  "palette": "f8c827a2a91ee4445ec5f08c65f938e6e5a85f1e748761d47ec97c7c1af66cb1"
+}

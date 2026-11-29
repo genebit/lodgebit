@@ -9,6 +9,9 @@ import {
 import { DayButton, DayPicker, getDefaultClassNames } from "react-day-picker"
 
 import { cn } from "@/lib/utils"
+// Kept from shadcn/ui on purpose: Astryx's Calendar cannot render custom day content,
+// which the dashboard and public booked-dates calendars need. button.tsx stays only as
+// this file's internal dependency; app code uses @astryxdesign/core/Button.
 import { Button, buttonVariants } from "@/components/ui/button"
 
 function Calendar({

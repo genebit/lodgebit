@@ -1,151 +1,121 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* Plugins Related */
+/* Astryx design system (layer order is declared in ./layers.css). The theme
+   stylesheet itself is imported by src/astryx-themes.ts. */
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
 
-
+/* `dark:` utilities follow the app theme toggle (src/lib/theme.tsx sets .dark on <html>);
+   the guest-facing site opts out with .theme-light. */
 @custom-variant dark (&:is(.dark *):not(.theme-light, .theme-light *));
 
+/*
+ * Token bridge: the Tailwind color/radius names the app already uses resolve to Astryx
+ * theme tokens, so every utility follows the `lodgebit` theme in light and dark mode.
+ * `reference inline` emits no variables of its own (several names, e.g. --color-accent
+ * and --color-border, are also Astryx token names) and inlines the values into utilities.
+ * Prefer Astryx components and props for new UI; these exist for layout glue.
+ */
+@theme reference inline {
+  --font-sans: var(--font-family-body);
+
+  --color-background: var(--color-background-body);
+  --color-foreground: var(--color-text-primary);
+  --color-card: var(--color-background-card);
+  --color-card-foreground: var(--color-text-primary);
+  --color-popover: var(--color-background-popover);
+  --color-popover-foreground: var(--color-text-primary);
+  --color-primary: var(--color-accent);
+  --color-primary-foreground: var(--color-on-accent);
+  --color-secondary: var(--color-background-muted);
+  --color-secondary-foreground: var(--color-text-primary);
+  --color-muted: var(--color-background-muted);
+  --color-muted-foreground: var(--color-text-secondary);
+  --color-accent: var(--color-background-muted);
+  --color-accent-foreground: var(--color-text-primary);
+  --color-destructive: var(--color-error);
+  --color-destructive-foreground: var(--color-on-error);
+  --color-border: var(--color-border);
+  --color-input: var(--color-border);
+  --color-ring: var(--color-accent);
+  --color-surface: var(--color-background-surface);
+
+  --radius-sm: var(--radius-inner);
+  --radius-md: var(--radius-element);
+  --radius-lg: var(--radius-container);
+  --radius-xl: var(--radius-container);
+}
+
+@layer base {
+  /* Layered so it cannot override Astryx component borders (an unlayered rule
+     beats every cascade layer). */
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background: var(--color-background-body);
+    color: var(--color-text-primary);
+  }
+
+  /* The Astryx theme's prose styles (in the lower `reset` layer) give every heading and
+     paragraph --color-text-primary. App headings were written to inherit their color (e.g. white
+     text on the public site's dark headers), as Tailwind preflight leaves them. */
+  :where(h1, h2, h3, h4, h5, h6, p) {
+    color: inherit;
+  }
+
+  /* Numbers line up in tables, KPIs and amounts. */
+  :where(td, .tabular-nums) {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Display face for big main headings: Playfair Display italic. In the utilities layer so it
+   wins over Astryx Heading styles. Extra line-height and a bottom reserve keep italic
+   descenders (y g j p q) from clipping. */
+@layer utilities {
+  /* Sticky bulk-action bar: the theme's dark-mode "med" elevation (up to 50% black plus a
+     bright inner outline) reads too heavy on Mirage, so dark mode gets a soft lift instead.
+     Light mode keeps the theme elevation. */
+  :is(.dark, [data-theme="dark"]) .bulk-action-bar {
+    box-shadow:
+      0 1px 2px oklch(0 0 0 / 14%),
+      0 4px 12px oklch(0 0 0 / 16%),
+      inset 0 0 0 1px oklch(1 0 0 / 5%);
+  }
+
+  .font-display {
+    font-family: var(--font-playfair), Georgia, "Times New Roman", serif;
+    font-style: italic;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+    padding-bottom: 0.08em;
+  }
+}
+
 :root {
-  --background: 0 0% 100%;
-  --foreground: 222.2 84% 4.9%;
-  --card: 0 0% 100%;
-  --card-foreground: 222.2 84% 4.9%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 222.2 84% 4.9%;
-  --primary: 222.2 47.4% 11.2%;
-  --primary-foreground: 210 40% 98%;
-  --secondary: 210 40% 96.1%;
-  --secondary-foreground: 222.2 47.4% 11.2%;
-  --muted: 210 40% 96.1%;
-  --muted-foreground: 215.4 16.3% 46.9%;
-  --accent: 210 40% 96.1%;
-  --accent-foreground: 222.2 47.4% 11.2%;
-  --destructive: 0 84.2% 60.2%;
-  --destructive-foreground: 210 40% 98%;
-  --border: 214.3 31.8% 91.4%;
-  --input: 214.3 31.8% 91.4%;
-  --ring: 222.2 84% 4.9%;
-  --radius: 0.5rem;
-  --chart-1: 12 76% 61%;
-  --chart-2: 173 58% 39%;
-  --chart-3: 197 37% 24%;
-  --chart-4: 43 74% 66%;
-  --chart-5: 27 87% 67%;
+  /* Lodgebit brand palette. Astryx theme tokens carry Mirage / Deep Sea Green / Wild Sand;
+     Blaze Orange is a highlight used sparingly (revenue bars, "today", active phone tab). */
+  --brand-mirage: #16232A;
+  --brand-deep-sea-green: #075056;
+  --brand-wild-sand: #E4EEF0;
+  --brand-blaze-orange: #FF5B04;
 }
 
-.dark {
-  --background: 222.2 84% 4.9%;
-  --foreground: 210 40% 98%;
-  --card: 222.2 84% 4.9%;
-  --card-foreground: 210 40% 98%;
-  --popover: 222.2 84% 4.9%;
-  --popover-foreground: 210 40% 98%;
-  --primary: 210 40% 98%;
-  --primary-foreground: 222.2 47.4% 11.2%;
-  --secondary: 217.2 32.6% 17.5%;
-  --secondary-foreground: 210 40% 98%;
-  --muted: 217.2 32.6% 17.5%;
-  --muted-foreground: 215 20.2% 65.1%;
-  --accent: 217.2 32.6% 17.5%;
-  --accent-foreground: 210 40% 98%;
-  --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 210 40% 98%;
-  --border: 217.2 32.6% 17.5%;
-  --input: 217.2 32.6% 17.5%;
-  --ring: 212.7 26.8% 83.9%;
-  --chart-1: 220 70% 50%;
-  --chart-2: 160 60% 45%;
-  --chart-3: 30 80% 55%;
-  --chart-4: 280 65% 60%;
-  --chart-5: 340 75% 55%;
-}
-
-@theme inline {
-  --color-background: hsl(var(--background));
-  --color-foreground: hsl(var(--foreground));
-  --color-card: hsl(var(--card));
-  --color-card-foreground: hsl(var(--card-foreground));
-  --color-popover: hsl(var(--popover));
-  --color-popover-foreground: hsl(var(--popover-foreground));
-  --color-primary: hsl(var(--primary));
-  --color-primary-foreground: hsl(var(--primary-foreground));
-  --color-secondary: hsl(var(--secondary));
-  --color-secondary-foreground: hsl(var(--secondary-foreground));
-  --color-muted: hsl(var(--muted));
-  --color-muted-foreground: hsl(var(--muted-foreground));
-  --color-accent: hsl(var(--accent));
-  --color-accent-foreground: hsl(var(--accent-foreground));
-  --color-destructive: hsl(var(--destructive));
-  --color-destructive-foreground: hsl(var(--destructive-foreground));
-  --color-border: hsl(var(--border));
-  --color-input: hsl(var(--input));
-  --color-ring: hsl(var(--ring));
-  --color-chart-1: hsl(var(--chart-1));
-  --color-chart-2: hsl(var(--chart-2));
-  --color-chart-3: hsl(var(--chart-3));
-  --color-chart-4: hsl(var(--chart-4));
-  --color-chart-5: hsl(var(--chart-5));
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-}
-
-body {
-  background: hsl(var(--background));
-  color: hsl(var(--foreground));
-}
-
+/* The guest-facing site is always light (the nested Astryx <Theme mode="light"> handles
+   Astryx tokens; this keeps the native color scheme light too). */
 .theme-light {
   color-scheme: light;
-  color: hsl(222.2deg 84% 4.9%);
-  background: hsl(0deg 0% 100%);
-  --background: 0 0% 100%;
-  --foreground: 222.2 84% 4.9%;
-  --card: 0 0% 100%;
-  --card-foreground: 222.2 84% 4.9%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 222.2 84% 4.9%;
-  --primary: 222.2 47.4% 11.2%;
-  --primary-foreground: 210 40% 98%;
-  --secondary: 210 40% 96.1%;
-  --secondary-foreground: 222.2 47.4% 11.2%;
-  --muted: 210 40% 96.1%;
-  --muted-foreground: 215.4 16.3% 46.9%;
-  --accent: 210 40% 96.1%;
-  --accent-foreground: 222.2 47.4% 11.2%;
-  --destructive: 0 84.2% 60.2%;
-  --destructive-foreground: 210 40% 98%;
-  --border: 214.3 31.8% 91.4%;
-  --input: 214.3 31.8% 91.4%;
-  --ring: 222.2 84% 4.9%;
 }
 
-* {
-  border-color: hsl(var(--border));
+/* react-big-calendar, restyled onto Astryx tokens */
+.rbc-calendar {
+  font-family: var(--font-family-body);
+  color: var(--color-text-primary);
 }
-
-/* Login page background orb animations */
-@keyframes orb-drift-1 {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  33%       { transform: translate(40px, -30px) scale(1.08); }
-  66%       { transform: translate(-25px, 20px) scale(0.95); }
-}
-@keyframes orb-drift-2 {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  40%       { transform: translate(-35px, 25px) scale(1.06); }
-  70%       { transform: translate(20px, -40px) scale(0.92); }
-}
-@keyframes orb-drift-3 {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  50%       { transform: translate(30px, 35px) scale(1.1); }
-}
-.login-orb-1 { animation: orb-drift-1 14s ease-in-out infinite; }
-.login-orb-2 { animation: orb-drift-2 18s ease-in-out infinite; }
-.login-orb-3 { animation: orb-drift-3 22s ease-in-out infinite; }
-
-/* react-big-calendar border overrides */
 .rbc-calendar,
 .rbc-month-view,
 .rbc-month-row,
@@ -160,20 +130,129 @@ body {
 .rbc-agenda-view,
 .rbc-agenda-table td,
 .rbc-agenda-table th {
-  border-color: hsl(var(--border) / 1) !important;
+  border-color: var(--color-border) !important;
+}
+.rbc-month-view {
+  border-radius: var(--radius-container);
+  overflow: hidden;
 }
 .rbc-off-range-bg {
-  background: transparent !important;
+  background: var(--color-background-muted) !important;
+  opacity: 0.5;
 }
+.rbc-off-range {
+  color: var(--color-text-disabled);
+}
+/* A light accent tint, so today stands out without competing with event chips. */
 .rbc-today {
-  background: hsl(var(--accent) / 0.4) !important;
+  background: color-mix(in srgb, var(--brand-blaze-orange) 9%, transparent) !important;
+  box-shadow: inset 0 2px 0 var(--brand-blaze-orange);
 }
 .rbc-header {
-  color: hsl(var(--muted-foreground));
+  color: var(--color-text-secondary);
   font-weight: 500;
   font-size: 0.75rem;
+  padding-block: 0.5rem !important;
+}
+.rbc-date-cell {
+  padding: 0.25rem 0.375rem;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.rbc-event,
+.rbc-event.rbc-selected {
+  border-radius: var(--radius-inner) !important;
+  font-size: 0.6875rem;
+}
+.rbc-show-more {
+  color: var(--color-text-accent);
+  background: transparent;
+  font-size: 0.6875rem;
 }
 
+/* Admin booking calendar: every event is shown (showAllEvents) and a week row grows to fit
+   them, instead of a fixed-height grid with "+N more" or an inner scrollbar. */
+.booking-calendar .rbc-calendar {
+  height: auto;
+}
+.booking-calendar .rbc-month-view {
+  flex: none;
+  height: auto;
+}
+.booking-calendar .rbc-month-row {
+  flex: 1 0 auto;
+  min-height: 6.5rem;
+  overflow: visible;
+}
+.booking-calendar .rbc-row-content {
+  position: relative;
+}
+.booking-calendar .rbc-row-content-scrollable {
+  display: block;
+}
+.booking-calendar .rbc-row-content-scrollable .rbc-row-content-scroll-container {
+  height: auto;
+  overflow: visible;
+}
+.booking-calendar .rbc-row-content-scroll-container .rbc-row:last-child {
+  padding-bottom: 0.375rem;
+}
+
+/* Calendar month strip: neighbors fade out at both edges; the scrollbar is hidden (swipe,
+   trackpad, keyboard and the prev/next buttons all scroll it). */
+.booking-month-strip {
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+}
+.booking-month-strip::-webkit-scrollbar {
+  display: none;
+}
+/* Two-line booking chips. */
+.booking-calendar .rbc-event-content {
+  white-space: normal;
+  overflow: hidden;
+}
+
+/* Waves press feedback (src/components/RippleEffect.tsx). Unlayered on purpose: these
+   classes only exist on the ripple spans themselves. */
+.ripple-host {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+}
+.ripple-wave {
+  position: absolute;
+  border-radius: 9999px;
+  background-color: currentColor;
+  opacity: 0;
+  transform: scale(0);
+  animation: ripple-wave 550ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes ripple-wave {
+  0% {
+    transform: scale(0);
+    opacity: 0.22;
+  }
+  60% {
+    opacity: 0.16;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ripple-wave {
+    animation: none;
+    display: none;
+  }
+}
+
+/* pace.js top progress bar, in the theme accent */
 .pace {
   -webkit-pointer-events: none;
   pointer-events: none;
@@ -188,5 +267,6 @@ body {
 }
 
 .pace .pace-progress {
-  @apply fixed top-0 w-full h-1 text-teal-700 bg-gradient-to-r from-teal-300 to-teal-500 right-full;
+  @apply fixed top-0 w-full h-0.5 right-full;
+  background: var(--color-accent);
 }

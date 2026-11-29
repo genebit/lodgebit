@@ -1,8 +1,13 @@
 "use client";
 
+/*
+ * Responsive contract (navigation indicator): same at every width. While a client navigation
+ * is pending, a 2px accent bar sits on the top edge of the viewport and a small Spinner pill
+ * floats top-center. Nothing covers or dims the page, and it never takes pointer events.
+ */
 import { useEffect, useRef, useState, Suspense } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Spinner } from "@astryxdesign/core/Spinner";
 
 function NavigationLoaderInner() {
   const pathname = usePathname();
@@ -10,12 +15,17 @@ function NavigationLoaderInner() {
   const [loading, setLoading] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navDoneRef = useRef(true);
+  const location = `${pathname}?${searchParams.toString()}`;
+  const [prevLocation, setPrevLocation] = useState(location);
 
-  // Navigation complete — hide overlay
+  // Navigation complete: hide the indicator (state adjusted during render, not in an effect)
+  if (prevLocation !== location) {
+    setPrevLocation(location);
+    setLoading(false);
+  }
   useEffect(() => {
     navDoneRef.current = true;
-    setLoading(false);
-  }, [pathname, searchParams]);
+  }, [location]);
 
   // Patch history.pushState to detect navigation start
   useEffect(() => {
@@ -43,10 +53,12 @@ function NavigationLoaderInner() {
   if (!loading) return null;
 
   return (
-    <div className="fixed inset-0 z-[9998] flex items-center justify-center bg-background/70 backdrop-blur-sm">
-      <div className="flex flex-col items-center gap-3 bg-card border border-border rounded-2xl px-8 py-6 shadow-2xl">
-        <Loader2 className="h-7 w-7 animate-spin text-primary" />
-        <p className="text-xs font-medium text-muted-foreground tracking-wide">Loading…</p>
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-[9998]">
+      <div className="h-0.5 w-full bg-primary" />
+      <div className="mt-3 flex justify-center">
+        <div className="rounded-lg border border-border bg-card px-3 py-2 shadow-sm">
+          <Spinner size="sm" aria-label="Loading page" />
+        </div>
       </div>
     </div>
   );

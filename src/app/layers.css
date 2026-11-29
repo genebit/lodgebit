@@ -1,0 +1,8 @@
+/*
+ * Cascade-layer order for Tailwind v4 + Astryx. This file must be the FIRST
+ * stylesheet the root layout imports: a layer's rank is fixed by the first
+ * stylesheet that names it, and Next.js hoists @import content above inline
+ * CSS, so the declaration cannot live inside globals.css.
+ * See `pnpm exec astryx docs styling-libraries/tailwind`.
+ */
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;

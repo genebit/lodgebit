@@ -1,12 +1,24 @@
 import type { Metadata, Viewport } from "next";
-import { Geist } from "next/font/google";
+import "./layers.css"; // must be first: declares the cascade-layer order for Tailwind + Astryx
 import "./globals.css";
+import { Gabarito, Playfair_Display } from "next/font/google";
 import Providers from "@/providers";
 import PaceLoader from "@/components/PaceLoader";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Base font for all UI text (wired into the Astryx theme's --font-family-* tokens).
+const gabarito = Gabarito({
+  variable: "--font-gabarito",
   subsets: ["latin"],
+  display: "swap",
+});
+
+// Display font: Playfair Display italic, only for big main headings (`.font-display`).
+const playfair = Playfair_Display({
+  variable: "--font-playfair",
+  subsets: ["latin"],
+  style: ["italic"],
+  weight: ["500", "600"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -32,7 +44,11 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1e3a5f",
+  // Brand palette: Mirage (light UI chrome follows the page; dark chrome uses Mirage).
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#E4EEF0" },
+    { media: "(prefers-color-scheme: dark)", color: "#16232A" },
+  ],
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -44,17 +60,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className="scroll-smooth">
+    <html lang="en" suppressHydrationWarning className={`${gabarito.variable} ${playfair.variable} scroll-smooth`}>
       <head>
         <link rel="apple-touch-icon" href="/favicon/apple-touch-icon.png" />
         {/* Apply theme synchronously before first paint — prevents flash */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){var t=localStorage.getItem('theme')||'dark';if(t==='dark')document.documentElement.classList.add('dark');})();`,
+            __html: `(function(){var t=localStorage.getItem('theme')||'dark';var d=document.documentElement;if(t==='dark')d.classList.add('dark');d.setAttribute('data-theme',t);})();`,
           }}
         />
       </head>
-      <body className={`${geistSans.variable} font-sans antialiased`} suppressHydrationWarning>
+      <body className="font-sans antialiased" suppressHydrationWarning>
         {/* Preloader overlay — hides theme/render flash on load */}
         <div
           id="page-preloader"
@@ -63,7 +79,7 @@ export default function RootLayout({
             position: "fixed",
             inset: 0,
             zIndex: 99999,
-            backgroundColor: "#060d18",
+            backgroundColor: "#16232A",
             transition: "opacity 0.25s ease",
           }}
         />
