@@ -15,6 +15,7 @@ import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { NumberInput } from "@astryxdesign/core/NumberInput";
 import { TextArea } from "@astryxdesign/core/TextArea";
+import AmountInput from "@/components/admin/AmountInput";
 import { Selector } from "@astryxdesign/core/Selector";
 import { useToast } from "@astryxdesign/core/Toast";
 import type { Residence } from "@/types";
@@ -200,11 +201,8 @@ export default function UnitForm({ residences, unitId, defaultValues }: UnitForm
               control={control}
               name="price_per_night"
               render={({ field }) => (
-                <NumberInput
-                  label="Price per Night (PHP)"
-                  min={0}
-                  step={0.01}
-                  width="100%"
+                <AmountInput
+                  label="Price per Night"
                   value={field.value ?? null}
                   onChange={(v) => field.onChange(v)}
                 />

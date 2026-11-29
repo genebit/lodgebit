@@ -1,0 +1,179 @@
+import { describe, test } from '@e2e-dev/web';
+import { expect } from 'e2e';
+
+// The new-booking form is a three-step Stepper (Guest, Stay, Payment). Read-only: no test
+// here saves a booking (the only save attempt fails client-side validation first).
+describe('booking form steps', { session: 'admin' }, () => {
+  test('jumps to any step from the stepper', async ({ app, screen }) => {
+    await app.open('/admin/bookings/new');
+
+    await screen.getByRole('list', { name: 'Booking steps' }).getByRole('button', { name: /Payment/ }).tap();
+    await expect(screen.getByRole('heading', { name: 'Payment & status' })).toBeVisible();
+    await expect(screen.getByText('Balance')).toBeVisible();
+
+    await screen.getByRole('list', { name: 'Booking steps' }).getByRole('button', { name: /Stay/ }).tap();
+    await expect(screen.getByRole('heading', { name: 'Stay' })).toBeVisible();
+    await expect(screen.getByRole('grid').first()).toBeVisible();
+  });
+
+  test('picks the stay on the inline calendar and counts the nights', async ({ app, screen, browser }) => {
+    await app.open('/admin/bookings/new');
+    await screen.getByRole('list', { name: 'Booking steps' }).getByRole('button', { name: /Stay/ }).tap();
+
+    const days = browser.locator('[role="grid"] [role="gridcell"] button:not([disabled])');
+    await days.nth(10).click();
+    await days.nth(12).click();
+
+    await expect(screen.getByText('2 nights')).toBeVisible();
+    await expect(screen.getByRole('button', { name: 'Clear dates' })).toBeVisible();
+  });
+
+  test('opens the first step with an error when saving an incomplete booking', async ({ app, screen }) => {
+    await app.open('/admin/bookings/new');
+    await screen.getByRole('list', { name: 'Booking steps' }).getByRole('button', { name: /Payment/ }).tap();
+
+    await screen.getByRole('button', { name: 'Create Booking' }).tap();
+
+    await expect(screen.getByRole('heading', { name: 'Guest' })).toBeVisible();
+    await expect(screen.getByText('Select a unit')).toBeVisible();
+  });
+});
+
+describe('guest suggestions', { session: 'admin' }, () => {
+  test('suggests a past guest by part of the name and fills the guest fields', async ({ app, screen, browser }) => {
+    await app.open('/admin/bookings/new');
+    // Any existing guest works; read one so the test does not depend on specific data.
+    const pastName = await browser.evaluate(async () => {
+      const res = await fetch('/api/bookings');
+      const rows = (await res.json()) as { guest_name: string }[];
+      return rows.find((r) => r.guest_name.trim().length >= 3)?.guest_name.trim() ?? '';
+    });
+    expect(pastName).not.toBe('');
+    const firstWord = pastName.split(/\s+/)[0].toLowerCase();
+
+    await screen.getByRole('textbox', 'Guest Name Required').fill(firstWord);
+
+    const suggestions = screen.getByRole('region', { name: 'Past guests with a similar name' });
+    const pastGuest = suggestions.getByRole('button', { name: new RegExp(pastName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') });
+    await expect(pastGuest.first()).toBeVisible();
+    await pastGuest.first().tap();
+
+    await expect(screen.getByRole('textbox', 'Guest Name Required')).not.toHaveValue(firstWord);
+    await expect(suggestions).toBeHidden();
+  });
+});
+
+describe('booking form actions', { session: 'admin' }, () => {
+  test('keeps one primary action: Next until the last step, then Create Booking', async ({ app, screen }) => {
+    await app.open('/admin/bookings/new');
+    await expect(screen.getByRole('button', { name: 'Cancel' })).toBeVisible();
+    await expect(screen.getByRole('button', { name: 'Next', exact: true })).toBeVisible();
+    await expect(screen.getByRole('button', { name: 'Create Booking' })).toBeHidden();
+
+    await screen.getByRole('list', { name: 'Booking steps' }).getByRole('button', { name: /Payment/ }).tap();
+    await expect(screen.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
+    await expect(screen.getByRole('button', { name: 'Create Booking' })).toBeVisible();
+    await expect(screen.getByRole('button', { name: 'Next', exact: true })).toBeHidden();
+  });
+});
+
+describe('amount inputs', { session: 'admin' }, () => {
+  test('format amounts with commas and two decimals and ask for the decimal keypad', async ({ app, screen, browser }) => {
+    await app.open('/admin/bookings/new');
+    await screen.getByRole('list', { name: 'Booking steps' }).getByRole('button', { name: /Payment/ }).tap();
+
+    const total = screen.getByRole('textbox', 'Total Amount');
+    await expect(total).toHaveAttribute('inputmode', 'decimal');
+    await expect(total).toHaveValue('0.00');
+
+    await total.fill('1234567.891');
+    await expect(total).toHaveValue('1,234,567.89');
+
+    const paid = screen.getByRole('textbox', 'Amount Paid');
+    await paid.fill('1000');
+    await expect(paid).toHaveValue('1,000');
+    await total.tap(); // blur Amount Paid
+    await expect(paid).toHaveValue('1,000.00');
+    await expect(screen.getByText('₱1,233,567.89')).toBeVisible(); // balance
+  });
+
+  test('colors the Required marker on field labels red', async ({ app, browser }) => {
+    await app.open('/admin/bookings/new');
+    const colors = await browser.evaluate(() => {
+      const label = [...document.querySelectorAll('label')].find((l) => l.textContent?.startsWith('Guest Name'))!;
+      const marker = label.querySelector(':scope > span')!;
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--color-text-error)';
+      label.parentElement!.append(probe); // same theme scope as the label
+      const expected = getComputedStyle(probe).color;
+      probe.remove();
+      return { marker: getComputedStyle(marker).color, expected, text: marker.textContent };
+    });
+    expect(colors.text).toContain('Required');
+    expect(colors.marker).toBe(colors.expected);
+  });
+});
+
+describe('booked days', { session: 'admin' }, () => {
+  test('disables days inside another stay of the selected unit', async ({ app, screen, browser }) => {
+    await app.open('/admin/bookings/new');
+    // A live stay of at least two nights that starts this month or later (the calendar opens
+    // on the current month and is walked forward to it).
+    const stay = await browser.evaluate(async () => {
+      const rows = (await (await fetch('/api/bookings')).json()) as {
+        guest_name: string; status: string; check_in: string; check_out: string; units: { name: string } | null;
+      }[];
+      const today = new Date();
+      const monthStart = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`;
+      const pick = rows.find((b) => {
+        const nights = (Date.parse(b.check_out) - Date.parse(b.check_in)) / 86_400_000;
+        return b.status !== 'cancelled' && b.units && nights >= 2 && b.check_in.slice(0, 10) >= monthStart;
+      });
+      return pick ? { unit: pick.units!.name, checkIn: pick.check_in.slice(0, 10), guest: pick.guest_name } : null;
+    });
+    test.skip(!stay, 'needs a live stay of 2+ nights from this month on');
+
+    await screen.getByRole('combobox', 'Unit Required').tap();
+    await screen.getByRole('option', { name: stay!.unit, exact: true }).tap();
+    await screen.getByRole('list', { name: 'Booking steps' }).getByRole('button', { name: /Stay/ }).tap();
+    await expect(screen.getByText(/Greyed-out days are inside another stay/)).toBeVisible();
+
+    const [y, m, d] = stay!.checkIn.split('-').map(Number);
+    const inside = new Date(y, m - 1, d + 1);
+    const label = inside.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    const today = new Date();
+    const months = (inside.getFullYear() - today.getFullYear()) * 12 + inside.getMonth() - today.getMonth();
+    for (let i = 0; i < months; i++) await screen.getByRole('button', { name: 'Next month' }).tap();
+
+    const state = await browser.evaluate((needle: string) => {
+      const cell = [...document.querySelectorAll('[role="grid"] [aria-label], [role="grid"] button')]
+        .find((el) => (el.getAttribute('aria-label') ?? '').includes(needle));
+      return cell ? { html: cell.outerHTML.slice(0, 300), disabled: (cell as HTMLButtonElement).disabled || cell.getAttribute('aria-disabled') === 'true' } : null;
+    }, label);
+    expect(state?.disabled).toBe(true);
+
+    // Who occupies them: the stay is listed under the calendar for the months on screen.
+    const booked = screen.getByRole('region', { name: /^Booked in / });
+    await expect(booked.getByText(stay!.guest, { exact: true }).first()).toBeVisible();
+  });
+});
+
+describe('pax stepper', { session: 'admin' }, () => {
+  test('adds and removes guests with the side buttons, never below one', async ({ app, screen, browser }) => {
+    await app.open('/admin/bookings/new');
+    const input = browser.locator('input[inputmode="numeric"]').first();
+    const remove = screen.getByRole('button', { name: 'Remove a guest' });
+
+    await expect(input).toHaveValue('1');
+    await expect(remove).toBeDisabled();
+
+    await screen.getByRole('button', { name: 'Add a guest' }).tap();
+    await screen.getByRole('button', { name: 'Add a guest' }).tap();
+    await expect(input).toHaveValue('3');
+
+    await remove.tap();
+    await expect(input).toHaveValue('2');
+    await expect(remove).toBeEnabled();
+    await app.screenshot('pax-stepper');
+  });
+});
