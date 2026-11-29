@@ -1,13 +1,15 @@
+// Responsive contract: PageHero with Back as its action (wraps under the title on phones),
+// then the BookingForm 640px column (see BookingForm).
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import BookingForm from "@/components/admin/BookingForm";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { Button } from "@astryxdesign/core/Button";
+import { ArrowLeft } from "lucide-react";
+import PageHero from "@/components/admin/PageHero";
+import type { Booking, Unit } from "@/types";
 
 export const metadata: Metadata = { title: "Edit Booking" };
-import { ArrowLeft } from "lucide-react";
-import type { Booking, Unit } from "@/types";
 
 export default async function EditBookingPage({
   params,
@@ -28,15 +30,19 @@ export default async function EditBookingPage({
   if (!booking) notFound();
 
   return (
-    <div>
-      <div className="flex items-center gap-4 mb-6">
-        <Button variant="ghost" size="sm" asChild>
-          <Link href={`/admin/bookings/${id}`}>
-            <ArrowLeft className="h-4 w-4 mr-1" /> Back
-          </Link>
-        </Button>
-        <h2 className="text-xl font-semibold">Edit Booking</h2>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHero
+        heading="Edit booking"
+        leadingText={booking.guest_name}
+        actions={
+          <Button
+            href={`/admin/bookings/${id}`}
+            variant="secondary"
+            label="Back"
+            icon={<ArrowLeft className="h-4 w-4" />}
+          />
+        }
+      />
       <BookingForm
         units={units as Unit[]}
         bookingId={id}

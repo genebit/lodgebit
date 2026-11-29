@@ -1,11 +1,29 @@
+// Responsive contract: PageHero with the New Residence action (wraps under the title on
+// phones). Residences are discrete items, so each is a Card in a reflowing Grid (min 280px,
+// max 3 columns): one column at 390, up to three at 1280. Cover thumbnail (16:9) on top when
+// the residence has one; edit IconButton, availability count, Facebook status and public link.
+// Server-paginated (PAGE_SIZE per page via `?page=`): the grid sits in a <Suspense> keyed by page
+// whose fallback is a CardGridSkeleton; ServerPagination sits under the grid.
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import Image from "next/image";
 import type { Residence } from "@/types";
 import { createClient } from "@/lib/supabase/server";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Plus, Pencil, MapPin, Share2, ExternalLink } from "lucide-react";
+import { Button } from "@astryxdesign/core/Button";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { Card } from "@astryxdesign/core/Card";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
+import { Link } from "@astryxdesign/core/Link";
+import { Badge } from "@astryxdesign/core/Badge";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Building2, Plus, Pencil, MapPin, Share2, ExternalLink } from "lucide-react";
 import PageHero from "@/components/admin/PageHero";
+import ServerPagination from "@/components/admin/ServerPagination";
+import PageOutOfRange from "@/components/admin/PageOutOfRange";
+import { CardGridSkeleton } from "@/components/admin/PageSkeletons";
+import { PAGE_SIZE, pageRange, parsePage } from "@/lib/pagination";
 
 export const metadata: Metadata = { title: "Residences" };
 
@@ -13,74 +31,142 @@ interface ResidenceRow extends Residence {
   units: { id: string; is_available: boolean }[];
 }
 
-export default async function ResidencesPage() {
-  const supabase = await createClient();
-  const { data } = await supabase.from("residences").select("*, units(id, is_available)").order("name");
-
-  const residences = (data ?? []) as ResidenceRow[];
+export default async function ResidencesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const sp = await searchParams;
+  const page = parsePage(sp.page);
 
   return (
-    <div className="flex flex-col gap-3">
-      <PageHero heading="Manage Residences" leadingText="Track and manage properties owned and publish websites." />
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-xl font-semibold">Residences</h2>
-        <Button asChild size="sm">
-          <Link href="/admin/residences/new">
-            <Plus className="h-4 w-4 mr-1" /> New Residence
-          </Link>
-        </Button>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHero
+        heading="Manage Residences"
+        leadingText="Track and manage properties owned and publish websites."
+        actions={
+          <Button
+            href="/admin/residences/new"
+            variant="primary"
+            label="New Residence"
+            icon={<Plus className="h-4 w-4" />}
+          />
+        }
+      />
+      <Suspense key={`${page}`} fallback={<CardGridSkeleton cards={3} />}>
+        <ResidencesResults page={page} />
+      </Suspense>
+    </div>
+  );
+}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {residences.length === 0 && <p className="text-muted-foreground col-span-full">No residences yet.</p>}
+async function ResidencesResults({ page }: { page: number }) {
+  const [from, to] = pageRange(page);
+  const supabase = await createClient();
+  const { data, count } = await supabase
+    .from("residences")
+    .select("*, units(id, is_available)", { count: "exact" })
+    .order("name")
+    .range(from, to);
+
+  const residences = (data ?? []) as ResidenceRow[];
+  const total = count ?? 0;
+
+  // Past the last page: PostgREST returns an error and no rows for an out-of-range .range().
+  if (residences.length === 0 && page > 1) {
+    return <PageOutOfRange href="/admin/residences" noun="residences" />;
+  }
+
+  return residences.length === 0 ? (
+    <EmptyState
+      title="No residences yet"
+      description="Add a residence to group its units and publish its public page."
+      icon={<Building2 className="h-8 w-8" />}
+      actions={
+        <Button
+          href="/admin/residences/new"
+          variant="primary"
+          label="New Residence"
+          icon={<Plus className="h-4 w-4" />}
+        />
+      }
+    />
+  ) : (
+    <div className="flex flex-col gap-4">
+      <Grid columns={{ minWidth: 280, max: 3 }} gap={4}>
         {residences.map((residence) => {
           const available = residence.units.filter((u) => u.is_available).length;
 
           return (
-            <Card key={residence.id} className="relative">
-              <CardHeader className="pb-2">
-                <div className="flex items-start justify-between">
-                  <CardTitle className="text-base">{residence.name}</CardTitle>
-                  <Button asChild size="icon" variant="ghost" className="-mt-1 -mr-1">
-                    <Link href={`/admin/residences/${residence.id}/edit`}>
-                      <Pencil className="h-4 w-4" />
-                    </Link>
-                  </Button>
+            <Card key={residence.id} padding={0} className="overflow-hidden">
+              {residence.cover_image_url && (
+                <div className="relative aspect-video w-full bg-muted">
+                  <Image
+                    src={residence.cover_image_url}
+                    alt=""
+                    fill
+                    sizes="(max-width: 640px) 100vw, 400px"
+                    className="object-cover"
+                    unoptimized
+                  />
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-2 text-sm">
-                {residence.address && (
-                  <div className="flex items-start gap-1.5 text-muted-foreground">
-                    <MapPin className="h-4 w-4 mt-0.5 shrink-0" />
-                    <span>{residence.address}</span>
+              )}
+              <div className="flex flex-col gap-3 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex flex-col gap-1">
+                    <Heading level={2} className="text-base">
+                      {residence.name}
+                    </Heading>
+                    {residence.address && (
+                      <div className="flex items-start gap-1.5">
+                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                        <Text color="secondary">{residence.address}</Text>
+                      </div>
+                    )}
                   </div>
-                )}
-                {residence.facebook_page_id && (
-                  <div className="flex items-center gap-1.5 text-muted-foreground">
-                    <Share2 className="h-4 w-4" />
-                    <span>Facebook connected</span>
-                  </div>
-                )}
-                <p className="text-muted-foreground">
-                  {available} / {residence.units.length} units available
-                </p>
-                {residence.slug ? (
-                  <Link
-                    href={`/r/${residence.slug}`}
-                    target="_blank"
-                    className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                  >
-                    <ExternalLink className="h-3 w-3" />
-                    View public page
-                  </Link>
-                ) : (
-                  <p className="text-xs text-amber-500">No slug — public page not active</p>
-                )}
-              </CardContent>
+                  <IconButton
+                    href={`/admin/residences/${residence.id}/edit`}
+                    variant="ghost"
+                    label={`Edit ${residence.name}`}
+                    tooltip="Edit"
+                    icon={<Pencil className="h-4 w-4" />}
+                    className="-mr-2 -mt-1 shrink-0"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <Text hasTabularNumbers>
+                    <Text weight="semibold" hasTabularNumbers>
+                      {available} / {residence.units.length}
+                    </Text>{" "}
+                    <Text color="secondary">units available</Text>
+                  </Text>
+                  {residence.facebook_page_id && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Share2 className="h-4 w-4 text-muted-foreground" aria-hidden />
+                      <Text color="secondary">Facebook connected</Text>
+                    </span>
+                  )}
+                </div>
+
+                <div className="border-t border-border pt-3">
+                  {residence.slug ? (
+                    <Link href={`/r/${residence.slug}`} target="_blank" rel="noopener noreferrer">
+                      <span className="inline-flex items-center gap-1.5">
+                        <ExternalLink className="h-4 w-4" aria-hidden />
+                        View public page
+                      </span>
+                    </Link>
+                  ) : (
+                    <Badge variant="warning" label="No slug: public page not active" />
+                  )}
+                </div>
+              </div>
             </Card>
           );
         })}
-      </div>
+      </Grid>
+      <ServerPagination page={page} pageSize={PAGE_SIZE} totalItems={total} noun="residences" />
     </div>
   );
 }

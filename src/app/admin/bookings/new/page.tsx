@@ -1,6 +1,8 @@
+// Responsive contract: PageHero, then the BookingForm 640px column (see BookingForm).
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import BookingForm from "@/components/admin/BookingForm";
+import PageHero from "@/components/admin/PageHero";
 
 export const metadata: Metadata = { title: "New Booking" };
 
@@ -13,8 +15,8 @@ export default async function NewBookingPage() {
     .order("name");
 
   return (
-    <div>
-      <h2 className="text-xl font-semibold mb-6">New Booking</h2>
+    <div className="flex flex-col gap-6">
+      <PageHero heading="New booking" leadingText="Record a stay by hand, or scan the contract to fill it in." />
       <BookingForm units={units ?? []} />
     </div>
   );

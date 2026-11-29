@@ -1,83 +1,151 @@
+/*
+ * Responsive contract (booking logs):
+ * - Phones (<md): one column of List rows inside a Card (`md:hidden`). Label = guest name, the
+ *   whole row links to the booking; description = timestamp · admin; endContent = action badge.
+ * - md+: the same rows as a Table (`hidden md:block`) with tabular timestamps.
+ * - No logs: EmptyState with a link to bookings.
+ * - Server-paginated (PAGE_SIZE per page via `?page=`): results sit in a <Suspense> keyed by page
+ *   whose fallback is a RowsSkeleton, so every page change shows the skeleton; ServerPagination
+ *   (summary + compact pager on phones, numbered pages from sm) sits under the rows.
+ */
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-
-export const metadata: Metadata = { title: "Logs" };
-import Link from "next/link";
+import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Card } from "@astryxdesign/core/Card";
+import { Text } from "@astryxdesign/core/Text";
+import { Link } from "@astryxdesign/core/Link";
+import { Button } from "@astryxdesign/core/Button";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { format } from "date-fns";
 import type { BookingLog } from "@/types";
 import PageHero from "@/components/admin/PageHero";
+import { StatusBadge } from "@/components/admin/StatusBadge";
+import RowsSkeleton from "@/components/admin/RowsSkeleton";
+import ServerPagination from "@/components/admin/ServerPagination";
+import PageOutOfRange from "@/components/admin/PageOutOfRange";
+import { PAGE_SIZE, pageRange, parsePage } from "@/lib/pagination";
+
+export const metadata: Metadata = { title: "Logs" };
 
 interface BookingLogRow extends BookingLog {
   bookings: { guest_name: string } | null;
   admins: { full_name: string } | null;
 }
 
-const actionColors: Record<string, string> = {
-  created: "bg-green-100 text-green-800",
-  updated: "bg-blue-100 text-blue-800",
-  confirmed: "bg-indigo-100 text-indigo-800",
-  cancelled: "bg-red-100 text-red-800",
-  deleted: "bg-gray-100 text-gray-800",
-};
+const UNKNOWN = "Unknown";
 
-export default async function LogsPage() {
-  const { data } = await supabaseAdmin
-    .from("booking_logs")
-    .select("*, bookings(guest_name), admins(full_name)")
-    .order("logged_at", { ascending: false })
-    .limit(200);
+const LOG_COLUMNS = [1.4, 1, 1.6, 1.4];
 
-  const logs = (data ?? []) as BookingLogRow[];
+export default async function LogsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const sp = await searchParams;
+  const page = parsePage(sp.page);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-6">
       <PageHero heading="Booking Logs" leadingText="Track and view all booking logs to this application." />
-      <h2 className="text-xl font-semibold mb-6">Logs</h2>
+      <Suspense key={`${page}`} fallback={<RowsSkeleton rows={8} columns={LOG_COLUMNS} />}>
+        <LogsResults page={page} />
+      </Suspense>
+    </div>
+  );
+}
 
-      <div className="bg-card rounded-lg border overflow-hidden">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Timestamp</TableHead>
-              <TableHead>Action</TableHead>
-              <TableHead>Booking</TableHead>
-              <TableHead>Admin</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {logs.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={4} className="text-center text-muted-foreground py-8">
-                  No logs yet.
-                </TableCell>
-              </TableRow>
-            )}
-            {logs.map((log) => (
-              <TableRow key={log.id}>
-                <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
-                  {format(new Date(log.logged_at), "MMM d, yyyy HH:mm")}
-                </TableCell>
-                <TableCell>
-                  <span
-                    className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
-                      actionColors[log.action] ?? "bg-muted text-muted-foreground"
-                    }`}
-                  >
-                    {log.action}
-                  </span>
-                </TableCell>
-                <TableCell>
-                  <Link href={`/admin/bookings/${log.booking_id}`} className="hover:underline text-sm">
-                    {log.bookings?.guest_name ?? log.booking_id.slice(0, 8)}
-                  </Link>
-                </TableCell>
-                <TableCell className="text-sm">{log.admins?.full_name ?? "—"}</TableCell>
-              </TableRow>
+async function LogsResults({ page }: { page: number }) {
+  const [from, to] = pageRange(page);
+  const { data, count } = await supabaseAdmin
+    .from("booking_logs")
+    .select("*, bookings(guest_name), admins(full_name)", { count: "exact" })
+    .order("logged_at", { ascending: false })
+    .range(from, to);
+
+  const logs = (data ?? []) as BookingLogRow[];
+  const total = count ?? 0;
+
+  // Past the last page: PostgREST returns an error and no rows for an out-of-range .range().
+  if (logs.length === 0 && page > 1) {
+    return <PageOutOfRange href="/admin/logs" noun="logs" />;
+  }
+
+  const rows = logs.map((log) => ({
+    id: log.id,
+    href: `/admin/bookings/${log.booking_id}`,
+    guest: log.bookings?.guest_name ?? log.booking_id.slice(0, 8),
+    time: format(new Date(log.logged_at), "MMM d, yyyy HH:mm"),
+    admin: log.admins?.full_name ?? UNKNOWN,
+    action: log.action,
+  }));
+
+  return rows.length === 0 ? (
+    <Card>
+      <EmptyState
+        title="No logs yet"
+        description="Every booking you create, update, confirm or cancel is recorded here."
+        actions={<Button label="View bookings" variant="secondary" href="/admin/bookings" />}
+      />
+    </Card>
+  ) : (
+    <div className="flex flex-col gap-4">
+      <div className="md:hidden">
+        <Card padding={0}>
+          <List hasDividers>
+            {rows.map((row) => (
+              <ListItem
+                key={row.id}
+                href={row.href}
+                label={row.guest}
+                description={
+                  <Text type="supporting" color="secondary" hasTabularNumbers>
+                    {row.time} · {row.admin}
+                  </Text>
+                }
+                endContent={<StatusBadge kind="log" value={row.action} />}
+              />
             ))}
-          </TableBody>
-        </Table>
+          </List>
+        </Card>
       </div>
+
+      <div className="hidden md:block">
+        <Card padding={0}>
+          <Table hasHover>
+            <TableHeader>
+              <TableRow isHeaderRow>
+                <TableHeaderCell>Timestamp</TableHeaderCell>
+                <TableHeaderCell>Action</TableHeaderCell>
+                <TableHeaderCell>Booking</TableHeaderCell>
+                <TableHeaderCell>Admin</TableHeaderCell>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.id}>
+                  <TableCell className="whitespace-nowrap">
+                    <Text color="secondary" hasTabularNumbers>
+                      {row.time}
+                    </Text>
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge kind="log" value={row.action} />
+                  </TableCell>
+                  <TableCell>
+                    <Link href={row.href}>{row.guest}</Link>
+                  </TableCell>
+                  <TableCell>
+                    <Text color={row.admin === UNKNOWN ? "secondary" : undefined}>{row.admin}</Text>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
+      </div>
+      <ServerPagination page={page} pageSize={PAGE_SIZE} totalItems={total} noun="logs" />
     </div>
   );
 }

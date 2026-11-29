@@ -1,10 +1,16 @@
 "use client";
 
+/*
+ * Responsive contract (contract capture):
+ * - Phones: the whole capture zone is one large tap target that opens the camera
+ *   (native file input, `capture="environment"`); the Scan button spans the width below `sm`.
+ * - sm+: same zone (also accepts a dropped image), Scan button sizes to its label.
+ */
 import { useState, useRef } from "react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@astryxdesign/core/Button";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Text } from "@astryxdesign/core/Text";
+import { useToast } from "@astryxdesign/core/Toast";
 import { ScanText, Camera } from "lucide-react";
 import type { OcrExtractedData } from "@/types";
 
@@ -16,19 +22,35 @@ interface OCRScannerProps {
 export default function OCRScanner({ bookingId, onExtracted }: OCRScannerProps) {
   const [preview, setPreview] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const showToast = useToast();
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+  function showPreview(file: File | undefined) {
     if (!file) return;
     const url = URL.createObjectURL(file);
     setPreview(url);
   }
 
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    showPreview(e.target.files?.[0]);
+  }
+
+  function handleDrop(e: React.DragEvent<HTMLLabelElement>) {
+    e.preventDefault();
+    setIsDragging(false);
+    const files = e.dataTransfer.files;
+    const file = files?.[0];
+    if (!file || !file.type.startsWith("image/") || !fileRef.current) return;
+    // Put the dropped file on the input so the scan reads it exactly like a picked one.
+    fileRef.current.files = files;
+    showPreview(file);
+  }
+
   async function handleScan() {
     const file = fileRef.current?.files?.[0];
     if (!file) {
-      toast.error("Please capture or select an image first");
+      showToast({ body: "Please capture or select an image first", type: "error" });
       return;
     }
 
@@ -45,27 +67,34 @@ export default function OCRScanner({ bookingId, onExtracted }: OCRScannerProps) 
 
       if (!res.ok) {
         const err = await res.json();
-        toast.error(err.error ?? "OCR failed");
+        showToast({ body: typeof err.error === "string" ? err.error : "OCR failed", type: "error" });
         return;
       }
 
       const { extractedData } = await res.json();
-      toast.success("Contract scanned successfully");
+      showToast({ body: "Contract scanned successfully" });
       onExtracted(extractedData);
     } catch {
-      toast.error("OCR processing failed");
+      showToast({ body: "OCR processing failed", type: "error" });
     } finally {
       setScanning(false);
     }
   }
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor="contract_image">
-          <Camera className="inline h-4 w-4 mr-1" />
-          Capture Contract
-        </Label>
+    <div className="flex flex-col gap-4">
+      <label
+        htmlFor="contract_image"
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragging(true);
+        }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={handleDrop}
+        className={`flex cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed p-4 text-center transition-colors hover:bg-muted has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary ${
+          isDragging ? "border-primary bg-muted" : "border-border"
+        } ${preview ? "" : "min-h-56"}`}
+      >
         <input
           id="contract_image"
           ref={fileRef}
@@ -73,29 +102,57 @@ export default function OCRScanner({ bookingId, onExtracted }: OCRScannerProps) 
           accept="image/*"
           capture="environment"
           onChange={handleFileChange}
-          className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm file:border-0 file:bg-transparent file:text-sm"
+          className="sr-only"
         />
-      </div>
-
-      {preview && (
-        <div className="rounded-lg overflow-hidden border max-w-sm">
-          <img src={preview} alt="Contract preview" className="w-full object-contain" />
-        </div>
-      )}
+        {preview ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- local blob preview, not optimizable */}
+            <img
+              src={preview}
+              alt="Contract preview"
+              className="max-h-[420px] w-full rounded-md object-contain"
+            />
+            <Text color="secondary">Tap to retake or choose another image</Text>
+          </>
+        ) : (
+          <>
+            <span className="flex h-12 w-12 items-center justify-center rounded-full border border-border bg-background text-muted-foreground">
+              <Camera className="h-6 w-6" aria-hidden />
+            </span>
+            <span className="flex flex-col gap-1">
+              <Text weight="semibold">
+                <span className="md:hidden">Tap to take a photo</span>
+                <span className="hidden md:inline">Choose an image</span>
+              </Text>
+              <Text color="secondary">
+                <span className="md:hidden">or pick one from your gallery</span>
+                <span className="hidden md:inline">or drop it here</span>
+              </Text>
+            </span>
+          </>
+        )}
+      </label>
 
       {scanning && (
-        <div className="space-y-2">
-          <Skeleton className="h-4 w-3/4" />
-          <Skeleton className="h-4 w-1/2" />
-          <Skeleton className="h-4 w-2/3" />
-          <p className="text-sm text-muted-foreground">Scanning contract…</p>
+        <div className="flex flex-col gap-2" aria-live="polite">
+          <Skeleton width="75%" height={16} />
+          <Skeleton width="50%" height={16} index={1} />
+          <Skeleton width="66.666%" height={16} index={2} />
+          <Text color="secondary">Scanning contract…</Text>
         </div>
       )}
 
-      <Button onClick={handleScan} disabled={scanning || !preview} size="sm">
-        <ScanText className="h-4 w-4 mr-1" />
-        {scanning ? "Scanning…" : "Scan Contract"}
-      </Button>
+      <div className="w-full sm:w-auto sm:self-start">
+        <Button
+          label={scanning ? "Scanning…" : "Scan Contract"}
+          variant="primary"
+          width="100%"
+          icon={<ScanText className="h-4 w-4" />}
+          onClick={handleScan}
+          isLoading={scanning}
+          isDisabled={!preview}
+        />
+      </div>
     </div>
   );
 }

@@ -1,7 +1,10 @@
 "use client";
 
+// Responsive contract: full-width map, 256px tall on phones and 320px from sm.
+
 import { useEffect, useRef } from "react";
 import type { Map, Marker } from "leaflet";
+import { Text } from "@astryxdesign/core/Text";
 
 interface MapPickerProps {
   lat?: number;
@@ -15,12 +18,19 @@ export default function MapPicker({ lat, lng, onChange }: MapPickerProps) {
   const markerRef = useRef<Marker | null>(null);
 
   useEffect(() => {
-    if (!containerRef.current || mapRef.current) return;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    if ((containerRef.current as any)._leaflet_id) return;
+    const container = containerRef.current;
+    if (!container) return;
+    // React StrictMode (dev) runs this effect twice: mount, cleanup, mount. The Leaflet import
+    // is async, so the first run's import can resolve after its cleanup. `cancelled` stops that
+    // stale run from calling L.map() on a container the second run initializes
+    // ("Map container is already initialized").
+    let cancelled = false;
 
     // Dynamically import Leaflet (no SSR)
     import("leaflet").then((L) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      if (cancelled || mapRef.current || (container as any)._leaflet_id) return;
+
       // Fix default marker icon paths broken by webpack
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -31,7 +41,7 @@ export default function MapPicker({ lat, lng, onChange }: MapPickerProps) {
       });
 
       const center: [number, number] = lat && lng ? [lat, lng] : [14.5995, 120.9842];
-      const map = L.map(containerRef.current!).setView(center, lat && lng ? 14 : 6);
+      const map = L.map(container).setView(center, lat && lng ? 14 : 6);
       mapRef.current = map;
 
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -56,6 +66,7 @@ export default function MapPicker({ lat, lng, onChange }: MapPickerProps) {
     });
 
     return () => {
+      cancelled = true;
       mapRef.current?.remove();
       mapRef.current = null;
       markerRef.current = null;
@@ -64,7 +75,7 @@ export default function MapPicker({ lat, lng, onChange }: MapPickerProps) {
   }, []);
 
   return (
-    <div className="space-y-1.5">
+    <div className="flex flex-col gap-1.5">
       <link
         rel="stylesheet"
         href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -73,9 +84,11 @@ export default function MapPicker({ lat, lng, onChange }: MapPickerProps) {
       />
       <div
         ref={containerRef}
-        className="w-full h-72 rounded-2xl overflow-hidden border z-0"
+        className="relative z-0 h-64 w-full overflow-hidden rounded-lg border border-border sm:h-80"
       />
-      <p className="text-xs text-muted-foreground">Click anywhere on the map to set the location.</p>
+      <Text type="supporting" color="secondary" display="block">
+        Tap or click anywhere on the map to set the location.
+      </Text>
     </div>
   );
 }

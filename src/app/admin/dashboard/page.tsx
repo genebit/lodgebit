@@ -20,14 +20,14 @@ export interface DashboardBooking {
   residence_name: string | null;
 }
 
+/** Shape of the bookings select below (units and residences are to-one joins). */
+type DashboardBookingRow = Omit<DashboardBooking, "unit_name" | "residence_name"> & {
+  units: { name: string | null; residences: { name: string | null } | null } | null;
+};
+
 export default async function DashboardPage() {
   const supabase = await createClient();
   const session = await auth();
-
-  const user = {
-    name: session?.user?.name ?? null,
-    email: session?.user?.email ?? null,
-  };
 
   const [bookingsRes, residencesRes, unitsRes] = await Promise.all([
     supabase
@@ -41,8 +41,8 @@ export default async function DashboardPage() {
     supabase.from("units").select("id", { count: "exact", head: true }),
   ]);
 
-  const rawBookings = bookingsRes.data ?? [];
-  const bookings: DashboardBooking[] = rawBookings.map((b: any) => ({
+  const rawBookings = (bookingsRes.data ?? []) as DashboardBookingRow[];
+  const bookings: DashboardBooking[] = rawBookings.map((b) => ({
     id: b.id,
     guest_name: b.guest_name,
     guest_contact: b.guest_contact,
@@ -56,6 +56,8 @@ export default async function DashboardPage() {
     residence_name: b.units?.residences?.name ?? null,
   }));
 
+  // Responsive contract: header text wraps on phones; the rest is DashboardClient's
+  // (see its top comment).
   return (
     <>
       <div className="flex flex-col gap-3">

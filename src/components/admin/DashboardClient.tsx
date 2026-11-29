@@ -1,7 +1,20 @@
 "use client";
 
+/*
+ * Responsive contract (dashboard)
+ * - 390px (phones): single column. Toolbar = full-width period SegmentedControl (short labels).
+ *   KPI cards stack, chart is shorter (180px), the booked-dates
+ *   calendar card sits under the chart at full width, Recent Bookings render as List rows
+ *   (guest, "Unit · dates", amount + status badge) that open the booking.
+ * - md+ (768px): KPI Grid reflows to 2-3 columns, Recent Bookings render as a Table whose
+ *   rows open the booking (guest name is the keyboard link).
+ * - Revenue chart (always Jan to Dec of the current year) and the booked-dates calendar share
+ *   one Card: stacked below lg, side by side with a divider from lg (calendar column 18rem).
+ * Nothing scrolls horizontally at 390px.
+ */
+
 import { useState, useMemo, type ComponentProps } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   startOfWeek,
   endOfWeek,
@@ -14,12 +27,34 @@ import {
   format,
   eachDayOfInterval,
   eachMonthOfInterval,
+  startOfDay,
+  subWeeks,
+  subMonths,
+  subYears,
 } from "date-fns";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { Button } from "@/components/ui/button";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from "recharts";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Link } from "@astryxdesign/core/Link";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHeaderCell,
+  TableRow,
+} from "@astryxdesign/core/Table";
+import { Text } from "@astryxdesign/core/Text";
+// Astryx's Calendar has no per-day rendering hook, so the booked-dates mini calendar
+// (highlights + per-unit dots) stays on the react-day-picker based component.
 import { Calendar, CalendarDayButton } from "@/components/ui/calendar";
+import { StatusBadge } from "@/components/admin/StatusBadge";
 import { cn } from "@/lib/utils";
-import { Download, TrendingUp, Users, Building2 } from "lucide-react";
+import { TrendingUp, TrendingDown, Users, BedDouble, CalendarDays, Wallet } from "lucide-react";
 import type { DashboardBooking } from "@/app/admin/dashboard/page";
 
 type Period = "week" | "month" | "year" | "all";
@@ -36,6 +71,16 @@ const PERIOD_LABELS: Record<Period, string> = {
   year: "This Year",
   all: "All Time",
 };
+
+/** Short segment labels so the four options fit one row on a 390px phone. */
+const PERIOD_SHORT_LABELS: Record<Period, string> = {
+  week: "Week",
+  month: "Month",
+  year: "Year",
+  all: "All time",
+};
+
+const PERIODS = Object.keys(PERIOD_LABELS) as Period[];
 
 function getPeriodInterval(period: Period): { start: Date; end: Date } | null {
   const now = new Date();
@@ -56,25 +101,59 @@ function formatCurrency(val: number) {
   return `₱${val.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-const UNIT_DOT_COLORS = [
-  "bg-blue-500",
-  "bg-orange-500",
-  "bg-violet-500",
-  "bg-pink-500",
-  "bg-teal-500",
-  "bg-rose-400",
-  "bg-amber-500",
-  "bg-cyan-500",
-];
+/** Axis ticks: ₱0, ₱500, ₱1.5k, ₱12k (distinct labels for half-thousand steps). */
+function formatAxisCurrency(val: number) {
+  if (Math.abs(val) < 1000) return `₱${val}`;
+  const k = val / 1000;
+  return `₱${Number.isInteger(k) ? k : k.toFixed(1)}k`;
+}
 
-const statusColors: Record<string, string> = {
-  pending: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400",
-  confirmed: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400",
-  completed: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-400",
-  cancelled: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400",
-};
+function formatStayRange(b: DashboardBooking) {
+  return `${format(parseISO(b.check_in), "MMM d")} - ${format(parseISO(b.check_out), "MMM d, yyyy")}`;
+}
+
+/**
+ * Mid-tone of an Astryx hue, theme-aware in light and dark. The lodgebit theme's icon
+ * tokens are near-black in light mode and its border tokens near-pastel, so a dot mixes
+ * the two to stay distinguishable from its neighbours in both modes.
+ */
+function hue(name: string) {
+  return `color-mix(in oklab, var(--color-icon-${name}), var(--color-border-${name}))`;
+}
+
+/** Fixed-order data-viz hues for per-unit dots (assigned by sorted unit name). */
+const UNIT_DOT_COLORS = ["blue", "orange", "purple", "teal", "pink", "yellow", "cyan", "red"].map(hue);
+const FALLBACK_DOT_COLOR = hue("gray");
+
+/** Same hues as StatusBadge kind="booking" (yellow/green/purple/red). */
+const BREAKDOWN_ROWS = [
+  { key: "pending", label: "Pending", color: hue("yellow") },
+  { key: "confirmed", label: "Confirmed", color: hue("green") },
+  { key: "completed", label: "Completed", color: hue("purple") },
+  { key: "cancelled", label: "Cancelled", color: hue("red") },
+] as const;
+
+/** Round y-axis ticks (0 plus four steps of 1/2/2.5/5 x 10^n) covering the tallest bar. */
+function niceTicks(max: number): number[] {
+  if (max <= 0) return [0];
+  const raw = max / 4;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw) ?? raw;
+  return [0, step, step * 2, step * 3, step * 4];
+}
+
+function Dot({ color, size = 8 }: { color: string; size?: number }) {
+  return (
+    <span
+      aria-hidden
+      className="inline-block shrink-0 rounded-full"
+      style={{ width: size, height: size, backgroundColor: color }}
+    />
+  );
+}
 
 export default function DashboardClient({ bookings, residenceCount, unitCount }: Props) {
+  const router = useRouter();
   const [period, setPeriod] = useState<Period>("month");
 
   const filtered = useMemo(() => filterByPeriod(bookings, period), [bookings, period]);
@@ -92,63 +171,78 @@ export default function DashboardClient({ bookings, residenceCount, unitCount }:
     };
   }, [filtered]);
 
-  const chartData = useMemo(() => {
+  // Revenue in the previous period of the same length (last week / month / year), for the delta.
+  const previousRevenue = useMemo(() => {
+    if (period === "all") return null;
+    const now = new Date();
+    const interval =
+      period === "week"
+        ? { start: startOfWeek(subWeeks(now, 1), { weekStartsOn: 1 }), end: endOfWeek(subWeeks(now, 1), { weekStartsOn: 1 }) }
+        : period === "month"
+          ? { start: startOfMonth(subMonths(now, 1)), end: endOfMonth(subMonths(now, 1)) }
+          : { start: startOfYear(subYears(now, 1)), end: endOfYear(subYears(now, 1)) };
+    return bookings
+      .filter((b) => b.status !== "cancelled" && isWithinInterval(parseISO(b.check_in), interval))
+      .reduce((sum, b) => sum + (b.total_amount ?? 0), 0);
+  }, [bookings, period]);
+
+  // Sparkline for the revenue tile, up to today so the line ends at "now": the running total
+  // per day for week/month (daily check-in revenue alone is spiky), revenue per month for
+  // year/all time.
+  const sparkData = useMemo(() => {
     const nonCancelled = filtered.filter((b) => b.status !== "cancelled" && b.total_amount != null);
-    const interval = getPeriodInterval(period);
-
-    if (period === "week") {
-      const start = interval?.start ?? startOfWeek(new Date(), { weekStartsOn: 1 });
-      const end = interval?.end ?? endOfWeek(new Date(), { weekStartsOn: 1 });
-      const days = eachDayOfInterval({ start, end });
-      return days.map((day) => {
-        const label = format(day, "EEE");
-        const revenue = nonCancelled
-          .filter((b) => format(parseISO(b.check_in), "yyyy-MM-dd") === format(day, "yyyy-MM-dd"))
-          .reduce((sum, b) => sum + (b.total_amount ?? 0), 0);
-        return { label, revenue };
+    const today = new Date();
+    const sumBy = (key: string, pattern: string) =>
+      nonCancelled
+        .filter((b) => format(parseISO(b.check_in), pattern) === key)
+        .reduce((sum, b) => sum + (b.total_amount ?? 0), 0);
+    if (period === "week" || period === "month") {
+      const start = period === "week" ? startOfWeek(today, { weekStartsOn: 1 }) : startOfMonth(today);
+      let running = 0;
+      return eachDayOfInterval({ start, end: today }).map((d) => {
+        running += sumBy(format(d, "yyyy-MM-dd"), "yyyy-MM-dd");
+        return { v: running };
       });
     }
-
-    if (period === "month") {
-      const start = interval?.start ?? startOfMonth(new Date());
-      const end = interval?.end ?? endOfMonth(new Date());
-      const days = eachDayOfInterval({ start, end });
-      return days.map((day) => {
-        const label = format(day, "d");
-        const revenue = nonCancelled
-          .filter((b) => format(parseISO(b.check_in), "yyyy-MM-dd") === format(day, "yyyy-MM-dd"))
-          .reduce((sum, b) => sum + (b.total_amount ?? 0), 0);
-        return { label, revenue };
-      });
-    }
-
     if (period === "year") {
-      const start = interval?.start ?? startOfYear(new Date());
-      const end = interval?.end ?? endOfYear(new Date());
-      const months = eachMonthOfInterval({ start, end });
-      return months.map((month) => {
-        const label = format(month, "MMM");
-        const revenue = nonCancelled
-          .filter((b) => format(parseISO(b.check_in), "yyyy-MM") === format(month, "yyyy-MM"))
-          .reduce((sum, b) => sum + (b.total_amount ?? 0), 0);
-        return { label, revenue };
-      });
+      return eachMonthOfInterval({ start: startOfYear(today), end: today }).map((m) => ({ v: sumBy(format(m, "yyyy-MM"), "yyyy-MM") }));
     }
-
-    // All time — group by year-month
     const sorted = [...nonCancelled].sort((a, b) => a.check_in.localeCompare(b.check_in));
     if (sorted.length === 0) return [];
-    const start = parseISO(sorted[0].check_in);
-    const end = parseISO(sorted[sorted.length - 1].check_in);
-    const months = eachMonthOfInterval({ start, end });
-    return months.map((month) => {
-      const label = format(month, "MMM yy");
-      const revenue = nonCancelled
-        .filter((b) => format(parseISO(b.check_in), "yyyy-MM") === format(month, "yyyy-MM"))
-        .reduce((sum, b) => sum + (b.total_amount ?? 0), 0);
-      return { label, revenue };
-    });
+    return eachMonthOfInterval({ start: parseISO(sorted[0].check_in), end: today }).map((m) => ({
+      v: sumBy(format(m, "yyyy-MM"), "yyyy-MM"),
+    }));
   }, [filtered, period]);
+
+  // Units with a stay in progress today (checked in, not yet past check-out day).
+  const occupancy = useMemo(() => {
+    const today = startOfDay(new Date());
+    const occupied = new Set(
+      bookings
+        .filter((b) => b.status !== "cancelled" && b.unit_name && parseISO(b.check_in) <= today && parseISO(b.check_out) > today)
+        .map((b) => b.unit_name as string),
+    );
+    return { occupied: occupied.size, rate: unitCount > 0 ? occupied.size / unitCount : 0 };
+  }, [bookings, unitCount]);
+
+  // Gross revenue is always shown by month for the current year (Jan to Dec), independent of
+  // the period filter, so the trend across months stays visible. Cancelled bookings excluded,
+  // revenue attributed to the check-in month (same rule as the KPI).
+  const chartYear = new Date().getFullYear();
+  const chartData = useMemo(() => {
+    const nonCancelled = bookings.filter((b) => b.status !== "cancelled" && b.total_amount != null);
+    const months = eachMonthOfInterval({
+      start: startOfYear(new Date(chartYear, 0, 1)),
+      end: endOfYear(new Date(chartYear, 0, 1)),
+    });
+    return months.map((month) => {
+      const key = format(month, "yyyy-MM");
+      const revenue = nonCancelled
+        .filter((b) => format(parseISO(b.check_in), "yyyy-MM") === key)
+        .reduce((sum, b) => sum + (b.total_amount ?? 0), 0);
+      return { label: format(month, "MMM"), revenue };
+    });
+  }, [bookings, chartYear]);
 
   const recentBookings = useMemo(() => bookings.slice(0, 10), [bookings]);
 
@@ -178,7 +272,7 @@ export default function DashboardClient({ bookings, residenceCount, unitCount }:
       .forEach((b) => {
         try {
           const days = eachDayOfInterval({ start: parseISO(b.check_in), end: parseISO(b.check_out) });
-          const color = unitColorMap.get(b.unit_name!) ?? "bg-gray-400";
+          const color = unitColorMap.get(b.unit_name!) ?? FALLBACK_DOT_COLOR;
           days.forEach((day) => {
             const key = format(day, "yyyy-MM-dd");
             if (!map.has(key)) map.set(key, []);
@@ -192,7 +286,7 @@ export default function DashboardClient({ bookings, residenceCount, unitCount }:
 
   const legendUnits = useMemo(() => {
     const names = [...new Set(bookings.filter((b) => b.unit_name).map((b) => b.unit_name as string))].sort();
-    return names.map((name) => ({ name, color: unitColorMap.get(name) ?? "bg-gray-400" }));
+    return names.map((name) => ({ name, color: unitColorMap.get(name) ?? FALLBACK_DOT_COLOR }));
   }, [bookings, unitColorMap]);
 
   const customDayButton = useMemo(() => {
@@ -209,14 +303,19 @@ export default function DashboardClient({ bookings, residenceCount, unitCount }:
         <CalendarDayButton
           day={day}
           modifiers={modifiers}
-          className={cn(className, dots.length > 0 && "relative overflow-visible")}
+          className={cn(
+            className,
+            "rounded-md hover:bg-[var(--color-overlay-hover)]",
+            modifiers.booked && "font-semibold text-[var(--color-text-accent)]",
+            dots.length > 0 && "relative overflow-visible",
+          )}
           {...props}
         >
           {children}
           {dots.length > 0 && (
-            <span className="absolute -bottom-1.5 left-0 right-0 flex justify-center gap-0.5 pointer-events-none">
+            <span className="pointer-events-none absolute inset-x-0 bottom-0.5 flex justify-center gap-0.5">
               {dots.map((color, i) => (
-                <span key={i} className={`w-1.5 h-1.5 rounded-full shrink-0 ${color}`} />
+                <Dot key={i} color={color} size={5} />
               ))}
             </span>
           )}
@@ -226,208 +325,406 @@ export default function DashboardClient({ bookings, residenceCount, unitCount }:
     return DayButtonWithDots;
   }, [dateDotMap]);
 
-  async function handleExport() {
-    const { utils, writeFile } = await import("xlsx");
-    const rows = filtered.map((b) => ({
-      "Guest Name": b.guest_name,
-      Contact: b.guest_contact ?? "",
-      Unit: b.unit_name ?? "",
-      Residence: b.residence_name ?? "",
-      "Check-in": format(parseISO(b.check_in), "yyyy-MM-dd"),
-      "Check-out": format(parseISO(b.check_out), "yyyy-MM-dd"),
-      Pax: b.pax ?? "",
-      Status: b.status,
-      Source: b.source,
-      "Amount (₱)": b.total_amount ?? "",
-    }));
-    const ws = utils.json_to_sheet(rows);
-    const wb = utils.book_new();
-    utils.book_append_sheet(wb, ws, "Bookings");
-    const filename = `bookings-${period}-${format(new Date(), "yyyy-MM-dd")}.xlsx`;
-    writeFile(wb, filename);
-  }
+  const hasRevenue = chartData.length > 0 && !chartData.every((d) => d.revenue === 0);
+  const yTicks = niceTicks(Math.max(0, ...chartData.map((d) => d.revenue)));
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <h2 className="text-xl font-semibold">Dashboard</h2>
-        <div className="flex items-center gap-2 flex-wrap">
-          {(Object.keys(PERIOD_LABELS) as Period[]).map((p) => (
-            <button
-              key={p}
-              onClick={() => setPeriod(p)}
-              className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                period === p
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {PERIOD_LABELS[p]}
-            </button>
-          ))}
-          <Button size="sm" variant="outline" onClick={handleExport} className="gap-1.5">
-            <Download className="h-4 w-4" />
-            Export Excel
-          </Button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-        <div className="bg-card border rounded-lg p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-muted-foreground font-medium">Booking Breakdown</p>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </div>
-          <p className="text-2xl font-semibold leading-tight">{kpis.total}</p>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-            {[
-              { label: "Pending", value: kpis.pending, color: "bg-yellow-400" },
-              { label: "Confirmed", value: kpis.confirmed, color: "bg-green-500" },
-              { label: "Completed", value: kpis.completed, color: "bg-indigo-500" },
-              { label: "Cancelled", value: kpis.cancelled, color: "bg-red-500" },
-            ].map(({ label, value, color }) => (
-              <div key={label} className="flex items-center justify-between text-xs">
-                <div className="flex items-center gap-1.5">
-                  <span className={`inline-block w-2 h-2 rounded-full shrink-0 ${color}`} />
-                  <span className="text-muted-foreground">{label}</span>
-                </div>
-                <span className="font-medium tabular-nums ml-1">{value}</span>
-              </div>
+    <div className="flex flex-col gap-4">
+      {/* Toolbar: period filter */}
+      <div className="flex">
+        <div className="w-full sm:max-w-sm">
+          <SegmentedControl
+            label="Period"
+            size="sm"
+            layout="fill"
+            value={period}
+            onChange={(v) => setPeriod(v as Period)}
+          >
+            {PERIODS.map((p) => (
+              <SegmentedControlItem key={p} value={p} label={PERIOD_SHORT_LABELS[p]} />
             ))}
+          </SegmentedControl>
+        </div>
+      </div>
+
+      {/* KPI tiles. Phones: one column. md: revenue spans the row, bookings + occupancy share
+          the next. lg: one row, revenue (the lead figure) a little wider. Kept compact. */}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-[1.35fr_1fr_1fr]">
+        {/* Lead tile: gross revenue on the brand's Deep Sea Green, sparkline bottom-right. */}
+        <section
+          aria-label="Gross revenue"
+          className="flex flex-col gap-3 rounded-lg p-4 md:col-span-2 lg:col-span-1"
+          style={{ backgroundColor: "var(--brand-deep-sea-green)", color: "var(--brand-wild-sand)" }}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="grid h-6 w-6 place-items-center rounded-md bg-white/10" aria-hidden>
+                <Wallet className="h-3.5 w-3.5" />
+              </span>
+              <span className="text-sm font-medium opacity-80">Gross revenue</span>
+            </div>
+            <span className="truncate text-xs opacity-70">{PERIOD_LABELS[period]}, excl. cancelled</span>
+          </div>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
+            <div className="min-w-0 space-y-2">
+              <p className="text-inherit text-3xl font-semibold leading-none tracking-tight tabular-nums sm:text-[2.25rem]">
+                {formatCurrency(kpis.grossRevenue)}
+              </p>
+              <div className="flex min-h-6 items-center text-xs sm:text-sm">
+                <RevenueDelta current={kpis.grossRevenue} previous={previousRevenue} period={period} />
+              </div>
+            </div>
+            <RevenueSparkline data={sparkData} label={`Revenue trend, ${PERIOD_LABELS[period].toLowerCase()}`} />
+          </div>
+        </section>
+
+        {/* Bookings: total + share by status. */}
+        <Card padding={4}>
+          <div className="@container flex h-full flex-col gap-3">
+            <KpiHeader label="Bookings" icon={<Users className="h-3.5 w-3.5" />} />
+            <div className="flex items-end justify-between gap-3">
+              <div className="flex items-baseline gap-2 whitespace-nowrap">
+                <Text size="2xl" weight="semibold" hasTabularNumbers>
+                  {kpis.total}
+                </Text>
+                {/* The period label shows only when the tile is wide enough (phones); the period
+                    filter above already names it. */}
+                <span className="hidden @[21rem]:inline">
+                  <Text size="sm" color="secondary">
+                    {PERIOD_LABELS[period].toLowerCase()}
+                  </Text>
+                </span>
+              </div>
+              <div className="grid shrink-0 grid-cols-[auto_auto] gap-x-3 gap-y-0.5">
+                {BREAKDOWN_ROWS.map(({ key, label, color }) => (
+                  <span key={key} className="flex items-center gap-1">
+                    <Dot color={color} size={7} />
+                    <Text size="xsm" color="secondary">
+                      {label}
+                    </Text>
+                    <Text size="xsm" weight="semibold" hasTabularNumbers>
+                      {kpis[key]}
+                    </Text>
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div
+              className="mt-auto flex h-1.5 w-full overflow-hidden rounded-full bg-muted"
+              role="img"
+              aria-label={BREAKDOWN_ROWS.map(({ key, label }) => `${label} ${kpis[key]}`).join(", ")}
+            >
+              {kpis.total > 0 &&
+                BREAKDOWN_ROWS.map(({ key, color }) =>
+                  kpis[key] > 0 ? (
+                    <span key={key} style={{ width: `${(kpis[key] / kpis.total) * 100}%`, backgroundColor: color }} />
+                  ) : null,
+                )}
+            </div>
+          </div>
+        </Card>
+
+        {/* Occupancy today (independent of the period filter). */}
+        <Card padding={4}>
+          <div className="flex h-full flex-col gap-3">
+            <KpiHeader label="Occupancy today" icon={<BedDouble className="h-3.5 w-3.5" />} />
+            <div className="flex items-baseline gap-2">
+              <Text size="2xl" weight="semibold" hasTabularNumbers>
+                {`${Math.round(occupancy.rate * 100)}%`}
+              </Text>
+              <Text size="sm" color="secondary" hasTabularNumbers>
+                {`${occupancy.occupied} of ${unitCount} ${unitCount === 1 ? "unit" : "units"} occupied`}
+              </Text>
+            </div>
+            <div className="mt-auto space-y-2">
+              <div
+                className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                role="img"
+                aria-label={`${Math.round(occupancy.rate * 100)} percent occupied`}
+              >
+                <span
+                  className="block h-full rounded-full bg-primary"
+                  style={{ width: `${Math.min(100, occupancy.rate * 100)}%` }}
+                />
+              </div>
+              <Text size="xsm" color="secondary" display="block" hasTabularNumbers>
+                {`Across ${residenceCount} ${residenceCount === 1 ? "residence" : "residences"} and ${unitCount} ${unitCount === 1 ? "unit" : "units"}`}
+              </Text>
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      {/* Revenue by month + booked-dates calendar: one card. lg+: side by side with a divider;
+          below lg: stacked, calendar under the chart. */}
+      <Card>
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-0">
+          <div className="flex min-w-0 flex-col gap-4 lg:pr-6">
+            <div className="flex items-center justify-between gap-2">
+              <Heading level={2} weight="semibold" className="text-base">
+                Gross Revenue: This Year
+              </Heading>
+              <Text type="supporting" color="secondary" hasTabularNumbers>
+                {chartYear}
+              </Text>
+            </div>
+              {!hasRevenue ? (
+                <EmptyState
+                  isCompact
+                  headingLevel={3}
+                  icon={<TrendingUp className="h-6 w-6" />}
+                  title={`No revenue in ${chartYear} yet`}
+                  description="Revenue appears here by month as bookings check in."
+                />
+              ) : (
+                <div className="h-[220px] sm:h-[260px] lg:h-[300px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chartData} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+                      <CartesianGrid vertical={false} stroke="var(--color-border)" />
+                      <XAxis
+                        dataKey="label"
+                        tick={{ fontSize: 11, fill: "var(--color-text-secondary)" }}
+                        tickLine={false}
+                        axisLine={{ stroke: "var(--color-border)" }}
+                        minTickGap={4}
+                      />
+                      <YAxis
+                        tickFormatter={formatAxisCurrency}
+                        ticks={yTicks}
+                        domain={[0, yTicks[yTicks.length - 1]]}
+                        tick={{ fontSize: 11, fill: "var(--color-text-secondary)" }}
+                        tickLine={false}
+                        axisLine={false}
+                        width={48}
+                      />
+                      <Tooltip
+                        cursor={{ fill: "var(--color-overlay-hover)" }}
+                        formatter={(value) => [formatCurrency(Number(value)), "Revenue"]}
+                        contentStyle={{
+                          fontSize: 12,
+                          backgroundColor: "var(--color-background-popover)",
+                          border: "1px solid var(--color-border)",
+                          color: "var(--color-text-primary)",
+                          borderRadius: "var(--radius-element)",
+                        }}
+                        labelStyle={{ color: "var(--color-text-secondary)" }}
+                        itemStyle={{ color: "var(--color-text-primary)" }}
+                      />
+                      <Bar dataKey="revenue" fill="var(--brand-blaze-orange)" radius={[4, 4, 0, 0]} maxBarSize={44} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+          </div>
+          <div className="flex flex-col gap-3 border-t pt-6 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
+              <KpiLabel label="Bookings This Period" icon={<CalendarDays className="h-4 w-4" />} />
+              <div className="mx-auto w-full max-w-xs">
+                <Calendar
+                  mode="single"
+                  className="bg-transparent p-0 text-[var(--color-text-primary)]"
+                  classNames={{
+                    today: "rounded-md ring-2 ring-inset ring-[var(--brand-blaze-orange)]",
+                    outside: "text-[var(--color-text-disabled)] aria-selected:text-[var(--color-text-disabled)]",
+                    weekday: "flex-1 select-none text-[0.75rem] font-normal text-[var(--color-text-secondary)]",
+                    week: "mt-1 flex w-full",
+                  }}
+                  modifiers={{ booked: bookedDates }}
+                  modifiersClassNames={{
+                    booked: "rounded-md bg-[var(--color-accent-muted)]",
+                  }}
+                  components={{ DayButton: customDayButton }}
+                />
+              </div>
+              {legendUnits.length > 0 && (
+                <div className="flex flex-wrap gap-x-3 gap-y-1.5 border-t pt-2">
+                  {legendUnits.map(({ name, color }) => (
+                    <span key={name} className="flex min-w-0 max-w-[10rem] items-center gap-1.5">
+                      <Dot color={color} />
+                      <Text size="sm" color="secondary" maxLines={1}>
+                        {name}
+                      </Text>
+                    </span>
+                  ))}
+                </div>
+              )}
           </div>
         </div>
+      </Card>
 
-        <KpiCard
-          label="Gross Revenue"
-          value={formatCurrency(kpis.grossRevenue)}
-          icon={<TrendingUp className="h-4 w-4 text-emerald-500" />}
-        />
-
-        <KpiCard
-          label="Properties"
-          value={`${residenceCount} residences · ${unitCount} units`}
-          icon={<Building2 className="h-4 w-4 text-muted-foreground" />}
-          small
-        />
-      </div>
-
-      <div className="flex gap-3 flex-col sm:flex-row">
-        <div className="bg-card border rounded-lg p-4 flex-1 min-w-0">
-          <h3 className="text-sm font-semibold mb-4">Gross Revenue — {PERIOD_LABELS[period]}</h3>
-          {chartData.length === 0 || chartData.every((d) => d.revenue === 0) ? (
-            <p className="text-sm text-muted-foreground text-center py-10">No revenue data for this period.</p>
-          ) : (
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={chartData} margin={{ top: 0, right: 8, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                <YAxis tickFormatter={(v) => `₱${(v / 1000).toFixed(0)}k`} tick={{ fontSize: 11 }} width={52} />
-                <Tooltip
-                  formatter={(value) => [formatCurrency(Number(value)), "Revenue"]}
-                  contentStyle={{
-                    fontSize: 12,
-                    backgroundColor: "hsl(var(--card))",
-                    borderColor: "hsl(var(--border))",
-                    color: "hsl(var(--foreground))",
-                    borderRadius: "0.375rem",
-                  }}
-                  labelStyle={{ color: "hsl(var(--foreground))" }}
-                />
-                <Bar dataKey="revenue" fill="hsl(var(--primary))" radius={[3, 3, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-        </div>
-        <div className="bg-card border rounded-lg p-3 flex flex-col gap-1 w-full sm:w-72 shrink-0">
-          <p className="text-xs text-muted-foreground font-medium px-1">Bookings This Period</p>
-          <Calendar
-            mode="single"
-            modifiers={{ booked: bookedDates }}
-            modifiersClassNames={{
-              booked: "!bg-green-500/20 !text-green-700 dark:!text-green-400 font-semibold rounded-md",
-            }}
-            components={{ DayButton: customDayButton }}
-          />
-          {legendUnits.length > 0 && (
-            <div className="px-1 pt-1 border-t mt-1 flex flex-wrap gap-x-3 gap-y-1.5">
-              {legendUnits.map(({ name, color }) => (
-                <div key={name} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <span className={`w-2 h-2 rounded-full shrink-0 ${color}`} />
-                  <span className="truncate max-w-[100px]">{name}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="bg-card border rounded-lg overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b">
-          <h3 className="text-sm font-semibold">Recent Bookings</h3>
-          <Link href="/admin/bookings" className="text-xs text-primary hover:underline">
+      {/* Recent bookings */}
+      <Card padding={0}>
+        <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-2">
+          <Heading level={2} weight="semibold" className="text-base">
+            Recent Bookings
+          </Heading>
+          <Link href="/admin/bookings" size="sm">
             View all
           </Link>
         </div>
-        <div className="flex items-center justify-between px-4 py-2 border-b bg-muted/30 text-xs font-medium text-muted-foreground">
-          <span className="flex-1">Guest · Unit · Dates</span>
-          <div className="flex items-center gap-3 shrink-0">
-            <span className="w-24 text-right">Amount</span>
-            <span className="w-20 text-right">Status</span>
+
+        {recentBookings.length === 0 ? (
+          <div className="px-4 pb-6">
+            <EmptyState
+              isCompact
+              headingLevel={3}
+              title="No bookings yet"
+              description="New bookings will show up here."
+              actions={<Button size="sm" variant="primary" label="New Booking" href="/admin/bookings/new" />}
+            />
           </div>
-        </div>
-        <div className="divide-y">
-          {recentBookings.length === 0 && (
-            <p className="text-sm text-muted-foreground text-center py-8">No bookings yet.</p>
-          )}
-          {recentBookings.map((b) => (
-            <Link
-              key={b.id}
-              href={`/admin/bookings/${b.id}`}
-              className="flex items-center justify-between px-4 py-3 hover:bg-muted/50 transition-colors"
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-medium truncate">{b.guest_name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {b.unit_name ?? "—"} · {format(parseISO(b.check_in), "MMM d")} –{" "}
-                  {format(parseISO(b.check_out), "MMM d, yyyy")}
-                </p>
-              </div>
-              <div className="flex items-center gap-3 shrink-0 ml-3">
-                {b.total_amount != null && (
-                  <span className="text-sm font-medium w-24 text-right">{formatCurrency(b.total_amount)}</span>
-                )}
-                <span
-                  className={`inline-flex items-center justify-center w-20 px-2 py-0.5 rounded text-xs font-medium ${statusColors[b.status] ?? "bg-muted text-muted-foreground"}`}
-                >
-                  {b.status}
-                </span>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </div>
+        ) : (
+          <>
+            {/* Phones: rows */}
+            <div className="pb-2 md:hidden">
+              <List hasDividers density="compact">
+                {recentBookings.map((b) => (
+                  <ListItem
+                    key={b.id}
+                    href={`/admin/bookings/${b.id}`}
+                    label={b.guest_name}
+                    description={`${b.unit_name ?? "No unit"} · ${formatStayRange(b)}`}
+                    endContent={
+                      <span className="flex flex-col items-end gap-1">
+                        {b.total_amount != null && (
+                          <Text size="sm" weight="medium" hasTabularNumbers>
+                            {formatCurrency(b.total_amount)}
+                          </Text>
+                        )}
+                        <StatusBadge kind="booking" value={b.status} />
+                      </span>
+                    }
+                  />
+                ))}
+              </List>
+            </div>
+
+            {/* md+: table */}
+            <div className="hidden px-2 pb-2 md:block">
+              <Table hasHover>
+                <TableHeader>
+                  <TableRow isHeaderRow>
+                    <TableHeaderCell>Guest</TableHeaderCell>
+                    <TableHeaderCell>Unit</TableHeaderCell>
+                    <TableHeaderCell>Dates</TableHeaderCell>
+                    <TableHeaderCell className="text-right">Amount</TableHeaderCell>
+                    <TableHeaderCell>Status</TableHeaderCell>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {recentBookings.map((b) => (
+                    <TableRow
+                      key={b.id}
+                      className="cursor-pointer"
+                      onClick={() => router.push(`/admin/bookings/${b.id}`)}
+                    >
+                      <TableCell>
+                        <Link href={`/admin/bookings/${b.id}`} color="primary" weight="medium">
+                          {b.guest_name}
+                        </Link>
+                      </TableCell>
+                      <TableCell>
+                        <Text color="secondary">{b.unit_name ?? "No unit"}</Text>
+                      </TableCell>
+                      <TableCell>
+                        <Text color="secondary" hasTabularNumbers>
+                          {formatStayRange(b)}
+                        </Text>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Text weight="medium" hasTabularNumbers>
+                          {b.total_amount != null ? formatCurrency(b.total_amount) : ""}
+                        </Text>
+                      </TableCell>
+                      <TableCell>
+                        <StatusBadge kind="booking" value={b.status} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </>
+        )}
+      </Card>
     </div>
   );
 }
 
-function KpiCard({
-  label,
-  value,
-  icon,
-  small,
-}: {
-  label: string;
-  value: string | number;
-  icon: React.ReactNode;
-  small?: boolean;
-}) {
+const PREVIOUS_PERIOD: Record<Exclude<Period, "all">, string> = {
+  week: "last week",
+  month: "last month",
+  year: "last year",
+};
+
+/** "▲ 12% vs last month" on the lead revenue tile; hidden for All time. */
+function RevenueDelta({ current, previous, period }: { current: number; previous: number | null; period: Period }) {
+  if (previous === null || period === "all") return null;
+  const against = PREVIOUS_PERIOD[period];
+  if (previous === 0) {
+    return <span className="font-medium">{current > 0 ? `New revenue vs ${against}` : `No revenue ${against} either`}</span>;
+  }
+  const change = ((current - previous) / previous) * 100;
+  const up = change >= 0;
+  const Icon = up ? TrendingUp : TrendingDown;
   return (
-    <div className="bg-card border rounded-lg p-4 space-y-2">
-      <div className="flex items-center justify-between">
-        <p className="text-xs text-muted-foreground font-medium">{label}</p>
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/12 px-2 py-0.5 font-medium tabular-nums whitespace-nowrap">
+      <Icon className="h-3.5 w-3.5" aria-hidden />
+      {`${up ? "+" : ""}${Math.round(change)}% vs ${against}`}
+    </span>
+  );
+}
+
+/** Small area sparkline for the revenue tile (no axes; the trend only). */
+function RevenueSparkline({ data, label }: { data: { v: number }[]; label: string }) {
+  if (data.length < 2 || data.every((d) => d.v === 0)) return null;
+  return (
+    <div className="h-12 w-28 shrink-0 sm:h-14 sm:w-36" role="img" aria-label={label}>
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={data} margin={{ top: 2, right: 2, bottom: 2, left: 2 }}>
+          <defs>
+            <linearGradient id="revenue-spark-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--brand-wild-sand)" stopOpacity={0.35} />
+              <stop offset="100%" stopColor="var(--brand-wild-sand)" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <Area
+            type="monotone"
+            dataKey="v"
+            stroke="var(--brand-wild-sand)"
+            strokeWidth={1.75}
+            fill="url(#revenue-spark-fill)"
+            isAnimationActive={false}
+            dot={false}
+          />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/** KPI tile header: a small tinted icon chip, then the label. */
+function KpiHeader({ label, icon }: { label: string; icon: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span aria-hidden className="grid h-6 w-6 place-items-center rounded-md bg-muted text-[var(--color-icon-secondary)]">
         {icon}
-      </div>
-      <p className={`font-semibold leading-tight ${small ? "text-sm" : "text-2xl"}`}>{value}</p>
+      </span>
+      <Text size="sm" weight="medium" color="secondary">
+        {label}
+      </Text>
+    </div>
+  );
+}
+
+function KpiLabel({ label, icon }: { label: string; icon: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <Text size="sm" weight="medium" color="secondary">
+        {label}
+      </Text>
+      <span aria-hidden className="text-[var(--color-icon-secondary)]">
+        {icon}
+      </span>
     </div>
   );
 }

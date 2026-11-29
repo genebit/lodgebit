@@ -1,10 +1,19 @@
 "use client";
 
-import { useState, useRef } from "react";
-import { toast } from "sonner";
-import { Plus, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+// Responsive contract: add row (input grows, Add button keeps its width) on one line at every
+// size; inclusions are List rows whose text wraps, each with a visible remove IconButton.
+// While an add is saving a Skeleton row holds its place at the end; a row being removed has its
+// remove button disabled until the server answers, and the list is aria-busy meanwhile.
+
+import { useState } from "react";
+import { Check, Plus, X } from "lucide-react";
+import { Button } from "@astryxdesign/core/Button";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { useToast } from "@astryxdesign/core/Toast";
 import type { ResidenceInclusion } from "@/types";
 
 interface InclusionsManagerProps {
@@ -15,10 +24,12 @@ interface InclusionsManagerProps {
 export default function InclusionsManager({ residenceId, initialInclusions }: InclusionsManagerProps) {
   const [inclusions, setInclusions] = useState<ResidenceInclusion[]>(initialInclusions);
   const [loading, setLoading] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [inputValue, setInputValue] = useState("");
+  const [removingIds, setRemovingIds] = useState<Set<string>>(new Set());
+  const showToast = useToast();
 
   async function handleAdd() {
-    const description = inputRef.current?.value.trim();
+    const description = inputValue.trim();
     if (!description) return;
 
     setLoading(true);
@@ -29,57 +40,87 @@ export default function InclusionsManager({ residenceId, initialInclusions }: In
     });
     setLoading(false);
 
-    if (!res.ok) { toast.error("Failed to add inclusion"); return; }
+    if (!res.ok) { showToast({ body: "Failed to add inclusion", type: "error" }); return; }
     const added: ResidenceInclusion = await res.json();
     setInclusions((prev) => [...prev, added]);
-    if (inputRef.current) inputRef.current.value = "";
-    toast.success("Inclusion added");
+    setInputValue("");
+    showToast({ body: "Inclusion added" });
   }
 
   async function handleDelete(id: string) {
+    setRemovingIds((prev) => new Set(prev).add(id));
     const res = await fetch(`/api/residences/${residenceId}/inclusions`, {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ inclusionId: id }),
     });
-    if (!res.ok) { toast.error("Failed to delete inclusion"); return; }
+    setRemovingIds((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+    if (!res.ok) { showToast({ body: "Failed to delete inclusion", type: "error" }); return; }
     setInclusions((prev) => prev.filter((i) => i.id !== id));
-    toast.success("Inclusion removed");
+    showToast({ body: "Inclusion removed" });
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex gap-2">
-        <Input
-          ref={inputRef}
+    <div className="flex flex-col gap-3">
+      <div className="flex items-start gap-2">
+        <TextInput
+          label="Inclusion description"
+          isLabelHidden
+          width="100%"
+          value={inputValue}
+          onChange={setInputValue}
           placeholder="e.g. Free parking, Bedsheets provided…"
+          enterKeyHint="done"
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleAdd(); } }}
+          containerClassName="min-w-0 flex-1"
         />
-        <Button type="button" onClick={handleAdd} disabled={loading}>
-          <Plus className="h-4 w-4 mr-1" /> Add
-        </Button>
+        <Button
+          type="button"
+          label="Add"
+          variant="secondary"
+          icon={<Plus className="h-4 w-4" />}
+          onClick={handleAdd}
+          isLoading={loading}
+          isDisabled={loading}
+          className="shrink-0"
+        />
       </div>
 
-      {inclusions.length > 0 ? (
-        <ul className="space-y-2">
-          {inclusions.map((item) => (
-            <li
-              key={item.id}
-              className="flex items-start justify-between gap-2 p-3 rounded-lg border bg-muted/30 text-sm"
-            >
-              <span>{item.description}</span>
-              <button
-                type="button"
-                onClick={() => handleDelete(item.id)}
-                className="text-muted-foreground hover:text-destructive transition-colors flex-shrink-0 mt-0.5"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </li>
-          ))}
-        </ul>
+      {inclusions.length > 0 || loading ? (
+        <div aria-busy={loading || removingIds.size > 0 || undefined}>
+          <List hasDividers edge="flush" density="compact">
+            {inclusions.map((item) => (
+              <ListItem
+                key={item.id}
+                label={<Text textWrap="pretty">{item.description}</Text>}
+                startContent={<Check className="h-4 w-4 text-muted-foreground" aria-hidden />}
+                endContent={
+                  <IconButton
+                    size="sm"
+                    variant="ghost"
+                    label={`Remove ${item.description}`}
+                    tooltip="Remove"
+                    icon={<X className="h-4 w-4" />}
+                    onClick={() => handleDelete(item.id)}
+                    isLoading={removingIds.has(item.id)}
+                  />
+                }
+              />
+            ))}
+            {loading && (
+              <ListItem
+                label={<Skeleton width="60%" height={16} />}
+                startContent={<Skeleton width={16} height={16} radius={1} />}
+              />
+            )}
+          </List>
+        </div>
       ) : (
-        <p className="text-sm text-muted-foreground">No inclusions added yet.</p>
+        <Text color="secondary">No inclusions added yet.</Text>
       )}
     </div>
   );

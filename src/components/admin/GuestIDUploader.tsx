@@ -1,12 +1,23 @@
 "use client";
 
-import { useState, useRef } from "react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Upload, IdCard } from "lucide-react";
+// Responsive contract: a Card panel. Existing ID thumbnails reflow 2 columns on phones, 3 from
+// sm. ID Type + Name on ID stack on phones and sit side by side from sm. The native file
+// input is visually hidden and opened by an Astryx Button; the chosen file name shows beside it.
+// After an upload saves, router.refresh() reloads the booking's IDs from the server inside a
+// transition; from the moment Upload is pressed until the refreshed list lands, a Skeleton tile
+// holds the new ID's place in the grid and the grid is aria-busy.
+
+import { useState, useRef, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@astryxdesign/core/Button";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Card } from "@astryxdesign/core/Card";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { useToast } from "@astryxdesign/core/Toast";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
+import { Upload, IdCard, ImageUp } from "lucide-react";
 
 interface GuestIDUploaderProps {
   bookingId: string;
@@ -26,16 +37,26 @@ const idTypes = [
   { value: "other", label: "Other" },
 ];
 
+function idTypeLabel(value: string | null) {
+  if (!value) return "ID";
+  return idTypes.find((t) => t.value === value)?.label ?? value;
+}
+
 export default function GuestIDUploader({ bookingId, existingIds }: GuestIDUploaderProps) {
   const [idType, setIdType] = useState("national_id");
   const [guestName, setGuestName] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [fileName, setFileName] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const showToast = useToast();
+  const router = useRouter();
+  const [isRefreshing, startRefresh] = useTransition();
+  const showPendingTile = uploading || isRefreshing;
 
   async function handleUpload() {
     const file = fileRef.current?.files?.[0];
     if (!file) {
-      toast.error("Please select a file first");
+      showToast({ body: "Please select a file first", type: "error" });
       return;
     }
 
@@ -72,10 +93,13 @@ export default function GuestIDUploader({ bookingId, existingIds }: GuestIDUploa
 
       if (!saveRes.ok) throw new Error("Failed to save ID record");
 
-      toast.success("ID uploaded successfully");
+      showToast({ body: "ID uploaded successfully" });
       if (fileRef.current) fileRef.current.value = "";
+      setFileName(null);
+      // Reload the server-rendered ID list so the new upload appears.
+      startRefresh(() => router.refresh());
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Upload failed");
+      showToast({ body: err instanceof Error ? err.message : "Upload failed", type: "error" });
     } finally {
       setUploading(false);
     }
@@ -83,86 +107,107 @@ export default function GuestIDUploader({ bookingId, existingIds }: GuestIDUploa
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <IdCard className="h-4 w-4" /> Guest IDs
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {existingIds.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <Heading level={2}>Guest IDs</Heading>
+          <Text color="secondary" display="block">
+            Photos of the IDs presented at check-in.
+          </Text>
+        </div>
+
+        {(existingIds.length > 0 || showPendingTile) && (
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-busy={showPendingTile || undefined}>
             {existingIds.map((gid) => (
-              <div key={gid.id} className="space-y-1">
+              <li key={gid.id} className="flex min-w-0 flex-col gap-1">
                 {gid.publicUrl ? (
-                  <a href={gid.publicUrl} target="_blank" rel="noreferrer" className="block">
+                  <a
+                    href={gid.publicUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block overflow-hidden rounded-md border border-border"
+                  >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={gid.publicUrl}
-                      alt={gid.id_type ?? "ID"}
-                      className="w-full h-24 object-cover rounded-md border"
-                    />
+                    <img src={gid.publicUrl} alt={idTypeLabel(gid.id_type)} className="h-24 w-full object-cover" />
                   </a>
                 ) : (
-                  <div className="w-full h-24 rounded-md border flex items-center justify-center bg-muted">
-                    <IdCard className="h-6 w-6 text-muted-foreground" />
+                  <div className="flex h-24 w-full items-center justify-center rounded-md border border-border bg-muted">
+                    <IdCard className="h-6 w-6 text-muted-foreground" aria-hidden />
                   </div>
                 )}
-                <p className="text-xs text-muted-foreground truncate">
-                  {gid.id_type ?? "ID"}
-                  {gid.guest_name ? ` — ${gid.guest_name}` : ""}
-                </p>
-              </div>
+                <Text type="supporting" color="secondary" display="block" maxLines={1}>
+                  {idTypeLabel(gid.id_type)}
+                  {gid.guest_name ? ` · ${gid.guest_name}` : ""}
+                </Text>
+              </li>
             ))}
-          </div>
+            {showPendingTile && (
+              <li className="flex min-w-0 flex-col gap-1" aria-label="Uploading ID">
+                <Skeleton height={96} />
+                <Skeleton width="70%" height={14} />
+              </li>
+            )}
+          </ul>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="space-y-1">
-            <Label>ID Type</Label>
-            <Select value={idType} onValueChange={setIdType}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {idTypes.map((t) => (
-                  <SelectItem key={t.value} value={t.value}>
-                    {t.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Selector
+            label="ID Type"
+            width="100%"
+            options={idTypes}
+            value={idType}
+            onChange={(v) => {
+              if (v) setIdType(v);
+            }}
+            presentation="adaptive"
+          />
+          <TextInput
+            label="Name on ID"
+            width="100%"
+            value={guestName}
+            onChange={setGuestName}
+            placeholder="As it appears on ID"
+          />
+        </div>
 
-          <div className="space-y-1">
-            <Label htmlFor="guest_name_id">Name on ID</Label>
-            <input
-              id="guest_name_id"
-              type="text"
-              className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
-              value={guestName}
-              onChange={(e) => setGuestName(e.target.value)}
-              placeholder="As it appears on ID"
+        <div className="flex flex-col gap-2">
+          <Text weight="medium" display="block" id="id_file_label">
+            ID Image
+          </Text>
+          <input
+            id="id_file"
+            aria-labelledby="id_file_label"
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={(e) => setFileName(e.target.files?.[0]?.name ?? null)}
+            className="sr-only"
+            tabIndex={-1}
+          />
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+            <Button
+              label={fileName ? "Change image" : "Choose image"}
+              variant="secondary"
+              icon={<ImageUp className="h-4 w-4" />}
+              onClick={() => fileRef.current?.click()}
             />
-          </div>
-
-          <div className="space-y-1">
-            <Label htmlFor="id_file">ID Image</Label>
-            <input
-              id="id_file"
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm file:border-0 file:bg-transparent file:text-sm"
-            />
+            <Text color="secondary" maxLines={1} className="min-w-0">
+              {fileName ?? "No file chosen"}
+            </Text>
           </div>
         </div>
 
-        <Button onClick={handleUpload} disabled={uploading} size="sm">
-          <Upload className="h-4 w-4 mr-1" />
-          {uploading ? "Uploading…" : "Upload ID"}
-        </Button>
-      </CardContent>
+        <div>
+          <Button
+            label={uploading ? "Uploading…" : "Upload ID"}
+            variant="primary"
+            icon={<Upload className="h-4 w-4" />}
+            onClick={handleUpload}
+            isLoading={uploading}
+            isDisabled={uploading}
+          />
+        </div>
+      </div>
     </Card>
   );
 }

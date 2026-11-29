@@ -1,10 +1,18 @@
 "use client";
 
-import { useState, useRef } from "react";
-import { toast } from "sonner";
-import { Plus, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+// Responsive contract: add row (input grows, Add button keeps its width) on one line at every
+// size; amenities render as removable Tokens that wrap onto new lines. While an add is saving a
+// Skeleton token holds its place at the end; a token being removed is disabled until the server
+// answers, and the token list is aria-busy meanwhile.
+
+import { useState } from "react";
+import { Plus } from "lucide-react";
+import { Button } from "@astryxdesign/core/Button";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Token } from "@astryxdesign/core/Token";
+import { useToast } from "@astryxdesign/core/Toast";
 import type { ResidenceAmenity } from "@/types";
 
 interface AmenitiesManagerProps {
@@ -15,10 +23,12 @@ interface AmenitiesManagerProps {
 export default function AmenitiesManager({ residenceId, initialAmenities }: AmenitiesManagerProps) {
   const [amenities, setAmenities] = useState<ResidenceAmenity[]>(initialAmenities);
   const [loading, setLoading] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [inputValue, setInputValue] = useState("");
+  const [removingIds, setRemovingIds] = useState<Set<string>>(new Set());
+  const showToast = useToast();
 
   async function handleAdd() {
-    const name = inputRef.current?.value.trim();
+    const name = inputValue.trim();
     if (!name) return;
 
     setLoading(true);
@@ -29,57 +39,71 @@ export default function AmenitiesManager({ residenceId, initialAmenities }: Amen
     });
     setLoading(false);
 
-    if (!res.ok) { toast.error("Failed to add amenity"); return; }
+    if (!res.ok) { showToast({ body: "Failed to add amenity", type: "error" }); return; }
     const added: ResidenceAmenity = await res.json();
     setAmenities((prev) => [...prev, added]);
-    if (inputRef.current) inputRef.current.value = "";
-    toast.success("Amenity added");
+    setInputValue("");
+    showToast({ body: "Amenity added" });
   }
 
   async function handleDelete(id: string) {
+    setRemovingIds((prev) => new Set(prev).add(id));
     const res = await fetch(`/api/residences/${residenceId}/amenities`, {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ amenityId: id }),
     });
-    if (!res.ok) { toast.error("Failed to delete amenity"); return; }
+    setRemovingIds((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+    if (!res.ok) { showToast({ body: "Failed to delete amenity", type: "error" }); return; }
     setAmenities((prev) => prev.filter((a) => a.id !== id));
-    toast.success("Amenity removed");
+    showToast({ body: "Amenity removed" });
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex gap-2">
-        <Input
-          ref={inputRef}
+    <div className="flex flex-col gap-3">
+      <div className="flex items-start gap-2">
+        <TextInput
+          label="Amenity name"
+          isLabelHidden
+          width="100%"
+          value={inputValue}
+          onChange={setInputValue}
           placeholder="e.g. WiFi, Air Conditioning, Pool…"
+          enterKeyHint="done"
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleAdd(); } }}
+          containerClassName="min-w-0 flex-1"
         />
-        <Button type="button" onClick={handleAdd} disabled={loading}>
-          <Plus className="h-4 w-4 mr-1" /> Add
-        </Button>
+        <Button
+          type="button"
+          label="Add"
+          variant="secondary"
+          icon={<Plus className="h-4 w-4" />}
+          onClick={handleAdd}
+          isLoading={loading}
+          isDisabled={loading}
+          className="shrink-0"
+        />
       </div>
 
-      {amenities.length > 0 ? (
-        <div className="flex flex-wrap gap-2">
+      {amenities.length > 0 || loading ? (
+        <div className="flex flex-wrap gap-2" aria-busy={loading || removingIds.size > 0 || undefined}>
           {amenities.map((a) => (
-            <span
+            <Token
               key={a.id}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-muted text-sm font-medium"
-            >
-              {a.name}
-              <button
-                type="button"
-                onClick={() => handleDelete(a.id)}
-                className="text-muted-foreground hover:text-destructive transition-colors"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </span>
+              label={a.name}
+              size="lg"
+              isDisabled={removingIds.has(a.id)}
+              onRemove={() => handleDelete(a.id)}
+            />
           ))}
+          {loading && <Skeleton width={112} height={32} radius="rounded" />}
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">No amenities added yet.</p>
+        <Text color="secondary">No amenities added yet.</Text>
       )}
     </div>
   );

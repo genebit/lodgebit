@@ -1,15 +1,21 @@
+// Responsive contract: PageHero ("Edit unit" + unit name, Back action wraps under the title on
+// phones), the 640px UnitForm column, then the Photos section whose thumbnail grid reflows
+// (min 140px per tile) with cover/delete controls always visible on touch.
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import UnitForm from "@/components/admin/UnitForm";
 import UnitImageManager from "@/components/admin/UnitImageManager";
-import Link from "next/link";
+import { Button } from "@astryxdesign/core/Button";
+import { Divider } from "@astryxdesign/core/Divider";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Section } from "@astryxdesign/core/Section";
+import { Text } from "@astryxdesign/core/Text";
+import { ArrowLeft } from "lucide-react";
+import PageHero from "@/components/admin/PageHero";
+import type { Unit, Residence, UnitImage } from "@/types";
 
 export const metadata: Metadata = { title: "Edit Unit" };
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { ArrowLeft } from "lucide-react";
-import type { Unit, Residence, UnitImage } from "@/types";
 
 export default async function EditUnitPage({
   params,
@@ -34,15 +40,14 @@ export default async function EditUnitPage({
   if (!unit) notFound();
 
   return (
-    <div className="space-y-8 max-w-2xl">
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/admin/units">
-            <ArrowLeft className="h-4 w-4 mr-1" /> Back
-          </Link>
-        </Button>
-        <h2 className="text-xl font-semibold">Edit Unit — {unit.name}</h2>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHero
+        heading="Edit unit"
+        leadingText={unit.name}
+        actions={
+          <Button href="/admin/units" variant="ghost" label="Back" icon={<ArrowLeft className="h-4 w-4" />} />
+        }
+      />
 
       <UnitForm
         residences={residences as Residence[]}
@@ -59,18 +64,19 @@ export default async function EditUnitPage({
         }}
       />
 
-      <Separator />
+      <Divider className="max-w-[640px]" />
 
-      <div className="space-y-3">
-        <div>
-          <h3 className="font-semibold">Unit Photos</h3>
-          <p className="text-sm text-muted-foreground">
-            Upload photos of this unit. These appear on the guest-facing page.
-            Hover an image to set it as cover or delete it.
-          </p>
+      <Section variant="transparent" padding={0} className="w-full max-w-[640px]">
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <Heading level={2}>Photos</Heading>
+            <Text as="p" color="secondary" display="block" textWrap="pretty">
+              These appear on the guest-facing page. The cover photo is shown first.
+            </Text>
+          </div>
+          <UnitImageManager unitId={id} initialImages={images} />
         </div>
-        <UnitImageManager unitId={id} initialImages={images} />
-      </div>
+      </Section>
     </div>
   );
 }

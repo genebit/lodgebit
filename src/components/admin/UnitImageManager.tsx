@@ -1,10 +1,23 @@
 "use client";
 
+// Responsive contract: thumbnail Grid that reflows (min 140px per tile, so two per row at 390).
+// Each tile shows its cover badge or "Set cover" button plus a delete button below the image,
+// always visible (not hover-only) so phones can reach them. Upload button is full-width on phones.
+// While an upload runs, one square Skeleton tile per pending file sits at the end of the grid
+// (each is replaced as its record saves); a tile being deleted or made cover shows its button
+// loading and the grid is aria-busy.
+
 import { useState, useRef } from "react";
 import Image from "next/image";
-import { toast } from "sonner";
-import { Upload, Trash2, Star, StarOff, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Upload, Trash2, Star, ImageIcon } from "lucide-react";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Grid } from "@astryxdesign/core/Grid";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Text } from "@astryxdesign/core/Text";
+import { useToast } from "@astryxdesign/core/Toast";
 import type { UnitImage } from "@/types";
 
 interface UnitImageManagerProps {
@@ -15,7 +28,21 @@ interface UnitImageManagerProps {
 export default function UnitImageManager({ unitId, initialImages }: UnitImageManagerProps) {
   const [images, setImages] = useState<UnitImage[]>(initialImages);
   const [uploading, setUploading] = useState(false);
+  // Files of the current upload not saved yet (one Skeleton tile each).
+  const [pendingUploads, setPendingUploads] = useState(0);
+  // Tiles with a delete / set-cover request in flight, and which one.
+  const [busy, setBusy] = useState<Map<string, "delete" | "cover">>(new Map());
+
+  function markBusy(id: string, action: "delete" | "cover" | null) {
+    setBusy((prev) => {
+      const next = new Map(prev);
+      if (action) next.set(id, action);
+      else next.delete(id);
+      return next;
+    });
+  }
   const fileRef = useRef<HTMLInputElement>(null);
+  const showToast = useToast();
 
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
@@ -24,12 +51,13 @@ export default function UnitImageManager({ unitId, initialImages }: UnitImageMan
     const allowed = ["image/png", "image/jpeg"];
     const invalid = files.filter((f) => !allowed.includes(f.type));
     if (invalid.length) {
-      toast.error("Only PNG and JPG files are allowed.");
+      showToast({ body: "Only PNG and JPG files are allowed.", type: "error" });
       if (fileRef.current) fileRef.current.value = "";
       return;
     }
 
     setUploading(true);
+    setPendingUploads(files.length);
     try {
       for (const file of files) {
         const ext = file.name.split(".").pop() ?? "jpg";
@@ -65,43 +93,49 @@ export default function UnitImageManager({ unitId, initialImages }: UnitImageMan
         if (!saveRes.ok) throw new Error("Failed to save image record");
         const saved: UnitImage = await saveRes.json();
         setImages((prev) => [...prev, saved]);
+        setPendingUploads((n) => Math.max(0, n - 1));
       }
-      toast.success("Image(s) uploaded successfully");
+      showToast({ body: "Image(s) uploaded successfully" });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Upload failed");
+      showToast({ body: err instanceof Error ? err.message : "Upload failed", type: "error" });
     } finally {
       setUploading(false);
+      setPendingUploads(0);
       if (fileRef.current) fileRef.current.value = "";
     }
   }
 
   async function handleDelete(id: string) {
+    markBusy(id, "delete");
     const res = await fetch(`/api/unit-images/${id}`, { method: "DELETE" });
+    markBusy(id, null);
     if (!res.ok) {
-      toast.error("Failed to delete image");
+      showToast({ body: "Failed to delete image", type: "error" });
       return;
     }
     setImages((prev) => prev.filter((img) => img.id !== id));
-    toast.success("Image deleted");
+    showToast({ body: "Image deleted" });
   }
 
   async function handleSetCover(id: string) {
+    markBusy(id, "cover");
     const res = await fetch(`/api/unit-images/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ is_cover: true }),
     });
+    markBusy(id, null);
     if (!res.ok) {
-      toast.error("Failed to set cover");
+      showToast({ body: "Failed to set cover", type: "error" });
       return;
     }
     setImages((prev) => prev.map((img) => ({ ...img, is_cover: img.id === id })));
-    toast.success("Cover image updated");
+    showToast({ body: "Cover image updated" });
   }
 
   return (
-    <div className="space-y-4">
-      <div>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col items-start gap-2">
         <input
           ref={fileRef}
           type="file"
@@ -110,68 +144,88 @@ export default function UnitImageManager({ unitId, initialImages }: UnitImageMan
           className="hidden"
           onChange={handleUpload}
         />
-        <Button type="button" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading}>
-          {uploading ? (
-            <>
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Uploading…
-            </>
-          ) : (
-            <>
-              <Upload className="h-4 w-4 mr-2" /> Upload Images
-            </>
-          )}
-        </Button>
-        <p className="text-xs text-muted-foreground mt-1">
+        <Button
+          type="button"
+          label={uploading ? "Uploading…" : "Upload Images"}
+          variant="secondary"
+          icon={<Upload className="h-4 w-4" />}
+          onClick={() => fileRef.current?.click()}
+          isLoading={uploading}
+          className="w-full sm:w-auto"
+        />
+        <Text type="supporting" color="secondary" display="block" textWrap="pretty">
           PNG and JPG only. You can select multiple images. The first image is set as cover automatically.
-        </p>
+        </Text>
       </div>
 
-      {images.length > 0 ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+      {images.length > 0 || pendingUploads > 0 ? (
+        <Grid columns={{ minWidth: 140 }} gap={3} aria-busy={pendingUploads > 0 || busy.size > 0 || undefined}>
           {images.map((img) => (
             <div
               key={img.id}
-              className={`relative group rounded-lg overflow-hidden border-2 aspect-square ${
-                img.is_cover ? "border-primary" : "border-transparent"
+              aria-busy={busy.has(img.id) || undefined}
+              className={`flex flex-col overflow-hidden rounded-lg border bg-card ${
+                img.is_cover ? "border-primary" : "border-border"
               }`}
             >
-              <Image src={img.image_url} alt={img.caption ?? "Unit image"} fill className="object-cover" />
-              {img.is_cover && (
-                <span className="absolute top-1 left-1 bg-primary text-primary-foreground text-[10px] font-bold px-1.5 py-0.5 rounded">
-                  Cover
-                </span>
-              )}
-              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                {!img.is_cover && (
-                  <button
+              <div className="relative aspect-square bg-muted">
+                <Image
+                  src={img.image_url}
+                  alt={img.caption ?? "Unit image"}
+                  fill
+                  sizes="(max-width: 640px) 50vw, 200px"
+                  className="object-cover"
+                />
+              </div>
+              {/* Controls stay visible (no hover-only reveal) so they work on touch. */}
+              <div className="flex min-h-11 items-center justify-between gap-1 px-2 py-1">
+                {img.is_cover ? (
+                  <Badge variant="blue" label="Cover" icon={<Star className="h-3 w-3" />} />
+                ) : (
+                  <Button
                     type="button"
+                    size="sm"
+                    variant="ghost"
+                    label="Set cover"
+                    icon={<Star className="h-4 w-4" />}
                     onClick={() => handleSetCover(img.id)}
-                    title="Set as cover"
-                    className="p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors"
-                  >
-                    <Star className="h-4 w-4" />
-                  </button>
+                    isLoading={busy.get(img.id) === "cover"}
+                    isDisabled={busy.get(img.id) === "delete"}
+                  />
                 )}
-                {img.is_cover && (
-                  <span className="p-1.5 rounded-full bg-white/20 text-white">
-                    <StarOff className="h-4 w-4" />
-                  </span>
-                )}
-                <button
-                  type="button"
+                <IconButton
+                  size="sm"
+                  variant="ghost"
+                  label="Delete image"
+                  tooltip="Delete"
+                  icon={<Trash2 className="h-4 w-4" />}
                   onClick={() => handleDelete(img.id)}
-                  title="Delete"
-                  className="p-1.5 rounded-full bg-red-500/80 hover:bg-red-600 text-white transition-colors"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                  isLoading={busy.get(img.id) === "delete"}
+                  isDisabled={busy.get(img.id) === "cover"}
+                />
               </div>
             </div>
           ))}
-        </div>
+          {Array.from({ length: pendingUploads }, (_, i) => (
+            <div key={`pending-${i}`} className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
+              <div className="aspect-square">
+                <Skeleton radius="none" index={i} />
+              </div>
+              <div className="flex min-h-11 items-center justify-between gap-1 px-2 py-1">
+                <Skeleton width={72} height={20} index={i} />
+                <Skeleton width={24} height={24} index={i} />
+              </div>
+            </div>
+          ))}
+        </Grid>
       ) : (
-        <div className="border-2 border-dashed rounded-lg p-8 text-center text-muted-foreground text-sm">
-          No images yet. Upload some to display on the guest page.
+        <div className="rounded-lg border border-dashed border-border">
+          <EmptyState
+            isCompact
+            title="No photos yet"
+            description="Upload some photos to display them on the guest page."
+            icon={<ImageIcon className="h-6 w-6" />}
+          />
         </div>
       )}
     </div>

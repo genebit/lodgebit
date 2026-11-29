@@ -1,15 +1,31 @@
 "use client";
 
+// Responsive contract (test widths 390 and 1280, no horizontal page scroll at 390):
+// - Phones (<md): a "Select all" row, then a List of booking rows (checkbox, guest name,
+//   "Unit · check-in to check-out", status badge; tapping the row body opens the booking).
+//   Only this "Select all" is visible below md.
+// - md+: an Astryx Table (Guest, Unit, Check-in, Check-out, Pax, Status) with the
+//   select-all checkbox in its header row; clicking a row opens the booking.
+// - The bulk bar ("N selected", Bulk status, Apply, Delete, Clear) is one sticky, elevated
+//   strip for both layouts; on phones the status selector and actions wrap to a second line.
+// - No bookings: an EmptyState with the New Booking action (status-aware under a tab filter).
+// - While a bulk action and the server refresh after it are in flight, the rows are replaced
+//   by a RowsSkeleton so the server request is visible.
+
 import { useState, useCallback, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, CheckSquare, Trash2 } from "lucide-react";
-import { Checkbox } from "@/components/ui/checkbox";
-import { toast } from "sonner";
-import BookingTableRows from "@/components/admin/BookingTableRows";
+import { Button } from "@astryxdesign/core/Button";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Table, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { useToast } from "@astryxdesign/core/Toast";
+import { Card } from "@astryxdesign/core/Card";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Text } from "@astryxdesign/core/Text";
+import { Plus, Trash2, ClipboardList } from "lucide-react";
+import BookingTableRows, { BookingListRows } from "@/components/admin/BookingTableRows";
+import RowsSkeleton from "@/components/admin/RowsSkeleton";
+import type { BookingStatusFilter } from "@/lib/booking-status";
 import type { Booking } from "@/types";
 
 interface BookingRow extends Booking {
@@ -18,6 +34,8 @@ interface BookingRow extends Booking {
 
 interface Props {
   bookings: BookingRow[];
+  status: BookingStatusFilter;
+  totalCount: number;
 }
 
 const statusOptions = [
@@ -27,14 +45,20 @@ const statusOptions = [
   { value: "cancelled", label: "Cancelled" },
 ];
 
-export default function BookingsPageClient({ bookings }: Props) {
+export default function BookingsPageClient({ bookings, status }: Props) {
   const router = useRouter();
+  const showToast = useToast();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkStatus, setBulkStatus] = useState<string>("confirmed");
   const [isPending, startTransition] = useTransition();
 
   const allIds = bookings.map((b) => b.id);
   const allSelected = allIds.length > 0 && allIds.every((id) => selectedIds.has(id));
+  const selectAllValue: boolean | "indeterminate" = allSelected
+    ? true
+    : selectedIds.size > 0
+      ? "indeterminate"
+      : false;
 
   const handleToggle = useCallback((id: string) => {
     setSelectedIds((prev) => {
@@ -64,11 +88,14 @@ export default function BookingsPageClient({ bookings }: Props) {
 
       if (!res.ok) {
         const err = await res.json();
-        toast.error(err.error ?? "Delete failed");
+        showToast({
+          body: typeof err.error === "string" ? err.error : "Delete failed",
+          type: "error",
+        });
         return;
       }
 
-      toast.success(`${selectedIds.size} booking(s) deleted`);
+      showToast({ body: `${selectedIds.size} booking(s) deleted` });
       setSelectedIds(new Set());
       router.refresh();
     });
@@ -85,76 +112,128 @@ export default function BookingsPageClient({ bookings }: Props) {
 
       if (!res.ok) {
         const err = await res.json();
-        toast.error(err.error ?? "Bulk update failed");
+        showToast({
+          body: typeof err.error === "string" ? err.error : "Bulk update failed",
+          type: "error",
+        });
         return;
       }
 
-      toast.success(`${selectedIds.size} booking(s) updated to "${bulkStatus}"`);
+      showToast({ body: `${selectedIds.size} booking(s) updated to "${bulkStatus}"` });
       setSelectedIds(new Set());
       router.refresh();
     });
   }
 
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold">Bookings</h2>
-        <Button asChild size="sm">
-          <Link href="/admin/bookings/new">
-            <Plus className="h-4 w-4 mr-1" /> New Booking
-          </Link>
-        </Button>
-      </div>
+  if (bookings.length === 0) {
+    const filtered = status !== "all";
+    return (
+      <EmptyState
+        title={filtered ? `No ${status} bookings` : "No bookings yet"}
+        description={
+          filtered
+            ? "Bookings with this status will appear here."
+            : "Add a booking to start tracking stays, payments and guest IDs."
+        }
+        icon={<ClipboardList className="h-8 w-8" />}
+        actions={
+          <Button
+            href="/admin/bookings/new"
+            variant="primary"
+            label="New Booking"
+            icon={<Plus className="h-4 w-4" />}
+          />
+        }
+      />
+    );
+  }
 
+  return (
+    <div className="flex flex-col gap-3">
       {selectedIds.size > 0 && (
-        <div className="flex items-center gap-3 bg-muted rounded-lg px-4 py-2.5">
-          <CheckSquare className="h-4 w-4 text-primary shrink-0" />
-          <span className="text-sm font-medium">{selectedIds.size} selected</span>
-          <div className="flex items-center gap-2 ml-auto">
-            <Select value={bulkStatus} onValueChange={setBulkStatus}>
-              <SelectTrigger className="w-36 h-8 text-sm">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {statusOptions.map((s) => (
-                  <SelectItem key={s.value} value={s.value}>
-                    {s.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button size="sm" onClick={handleBulkUpdate} disabled={isPending}>
-              {isPending ? "Updating…" : "Apply"}
-            </Button>
-            <Button size="sm" variant="destructive" onClick={handleBulkDelete} disabled={isPending}>
-              <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set())}>
-              Clear
-            </Button>
+        // Sticky, elevated strip so the bulk actions stay in reach while scrolling a long list.
+        <Card elevation="med" padding={2} className="bulk-action-bar sticky top-2 z-10">
+          <div className="flex flex-wrap items-center gap-2">
+            <Text weight="medium" hasTabularNumbers className="mr-auto pl-1">
+              {selectedIds.size} selected
+            </Text>
+            <Button
+              size="sm"
+              variant="ghost"
+              label="Clear"
+              onClick={() => setSelectedIds(new Set())}
+              className="sm:order-last"
+            />
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              <div className="min-w-0 flex-1 sm:w-36 sm:flex-none">
+                <Selector
+                  label="Bulk status"
+                  isLabelHidden
+                  size="sm"
+                  width="100%"
+                  presentation="adaptive"
+                  options={statusOptions}
+                  value={bulkStatus}
+                  onChange={(value) => {
+                    if (value) setBulkStatus(value);
+                  }}
+                />
+              </div>
+              <Button
+                size="sm"
+                variant="primary"
+                label={isPending ? "Updating…" : "Apply"}
+                onClick={handleBulkUpdate}
+                isDisabled={isPending}
+                className="shrink-0"
+              />
+              <Button
+                size="sm"
+                variant="destructive"
+                label="Delete"
+                icon={<Trash2 className="h-3.5 w-3.5" />}
+                onClick={handleBulkDelete}
+                isDisabled={isPending}
+                className="shrink-0"
+              />
+            </div>
           </div>
-        </div>
+        </Card>
       )}
 
-      <div className="bg-card rounded-lg border overflow-hidden">
-        <Table>
+      {isPending ? (
+        <RowsSkeleton rows={Math.min(Math.max(bookings.length, 3), 8)} hasCheckbox />
+      ) : (
+        <>
+      {/* Phones: select-all row + List (this is the only visible "Select all" below md) */}
+      <div className="md:hidden">
+        <div className="border-b border-border pb-2">
+          <CheckboxInput value={selectAllValue} onChange={handleToggleAll} label="Select all" />
+        </div>
+        <BookingListRows bookings={bookings} selectedIds={selectedIds} onToggle={handleToggle} />
+      </div>
+
+      {/* md+: Table */}
+      <div className="hidden md:block rounded-lg border border-border bg-card overflow-hidden">
+        <Table hasHover>
           <TableHeader>
-            <TableRow>
-              <TableHead className="w-10">
-                <Checkbox checked={allSelected} onCheckedChange={handleToggleAll} aria-label="Select all" />
-              </TableHead>
-              <TableHead>Guest</TableHead>
-              <TableHead>Unit</TableHead>
-              <TableHead>Check-in</TableHead>
-              <TableHead>Check-out</TableHead>
-              <TableHead>Pax</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Source</TableHead>
+            <TableRow isHeaderRow>
+              <TableHeaderCell className="w-10">
+                <CheckboxInput value={selectAllValue} onChange={handleToggleAll} label="Select all" isLabelHidden />
+              </TableHeaderCell>
+              <TableHeaderCell>Guest</TableHeaderCell>
+              <TableHeaderCell>Unit</TableHeaderCell>
+              <TableHeaderCell>Check-in</TableHeaderCell>
+              <TableHeaderCell>Check-out</TableHeaderCell>
+              <TableHeaderCell>Pax</TableHeaderCell>
+              <TableHeaderCell>Status</TableHeaderCell>
             </TableRow>
           </TableHeader>
           <BookingTableRows bookings={bookings} selectedIds={selectedIds} onToggle={handleToggle} />
         </Table>
       </div>
+        </>
+      )}
     </div>
   );
 }

@@ -1,86 +1,169 @@
+/*
+ * Responsive contract (Facebook posts):
+ * - Phones (<md): one column of List rows inside a Card (`md:hidden`). Label = guest name, the
+ *   whole row links to the booking; description = timestamp · admin, then a one-line message
+ *   preview; endContent = post status badge.
+ * - md+: the same rows as a Table (`hidden md:block`), tabular timestamps, message truncated.
+ * - No posts: EmptyState with a link to bookings (posts are made from a booking).
+ * - Server-paginated (PAGE_SIZE per page via `?page=`): results sit in a <Suspense> keyed by page
+ *   whose fallback is a RowsSkeleton, so every page change shows the skeleton; ServerPagination
+ *   (summary + compact pager on phones, numbered pages from sm) sits under the rows.
+ */
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
-
-export const metadata: Metadata = { title: "Facebook Posts" };
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import Link from "next/link";
+import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Card } from "@astryxdesign/core/Card";
+import { Text } from "@astryxdesign/core/Text";
+import { Link } from "@astryxdesign/core/Link";
+import { Button } from "@astryxdesign/core/Button";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { format } from "date-fns";
 import type { FbPost } from "@/types";
 import PageHero from "@/components/admin/PageHero";
+import { StatusBadge } from "@/components/admin/StatusBadge";
+import RowsSkeleton from "@/components/admin/RowsSkeleton";
+import ServerPagination from "@/components/admin/ServerPagination";
+import PageOutOfRange from "@/components/admin/PageOutOfRange";
+import { PAGE_SIZE, pageRange, parsePage } from "@/lib/pagination";
+
+export const metadata: Metadata = { title: "Facebook Posts" };
 
 interface FbPostRow extends FbPost {
   bookings: { guest_name: string } | null;
   admins: { full_name: string } | null;
 }
 
-const statusColors: Record<string, string> = {
-  posted: "bg-green-100 text-green-800",
-  pending: "bg-yellow-100 text-yellow-800",
-  failed: "bg-red-100 text-red-800",
-};
+const UNKNOWN = "Unknown";
 
-export default async function FacebookPage() {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("fb_posts")
-    .select("*, bookings(guest_name), admins(full_name)")
-    .order("posted_at", { ascending: false })
-    .limit(100);
+const POST_COLUMNS = [1.4, 1, 1, 1.3, 1.2, 2];
 
-  const posts = (data ?? []) as FbPostRow[];
+export default async function FacebookPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const sp = await searchParams;
+  const page = parsePage(sp.page);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-6">
       <PageHero heading="Facebook Posts" leadingText="Track and view all Facebook posts to business page." />
-      <h2 className="text-xl font-semibold mb-6">Posts</h2>
+      <Suspense key={`${page}`} fallback={<RowsSkeleton rows={8} columns={POST_COLUMNS} />}>
+        <PostsResults page={page} />
+      </Suspense>
+    </div>
+  );
+}
 
-      <div className="bg-card rounded-lg border overflow-hidden">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Posted At</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Booking</TableHead>
-              <TableHead>Admin</TableHead>
-              <TableHead>Message</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {posts.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
-                  No Facebook posts yet.
-                </TableCell>
-              </TableRow>
-            )}
-            {posts.map((post) => (
-              <TableRow key={post.id}>
-                <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
-                  {post.posted_at ? format(new Date(post.posted_at), "MMM d, yyyy HH:mm") : "—"}
-                </TableCell>
-                <TableCell>
-                  <span
-                    className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
-                      statusColors[post.status] ?? "bg-muted text-muted-foreground"
-                    }`}
-                  >
-                    {post.status}
+async function PostsResults({ page }: { page: number }) {
+  const [from, to] = pageRange(page);
+  const supabase = await createClient();
+  const { data, count } = await supabase
+    .from("fb_posts")
+    .select("*, bookings(guest_name), admins(full_name)", { count: "exact" })
+    .order("posted_at", { ascending: false })
+    .range(from, to);
+
+  const posts = (data ?? []) as FbPostRow[];
+  const total = count ?? 0;
+
+  // Past the last page: PostgREST returns an error and no rows for an out-of-range .range().
+  if (posts.length === 0 && page > 1) {
+    return <PageOutOfRange href="/admin/facebook" noun="posts" />;
+  }
+
+  const rows = posts.map((post) => ({
+    id: post.id,
+    href: `/admin/bookings/${post.booking_id}`,
+    guest: post.bookings?.guest_name ?? "Unknown guest",
+    time: post.posted_at ? format(new Date(post.posted_at), "MMM d, yyyy HH:mm") : "Not posted",
+    admin: post.admins?.full_name ?? UNKNOWN,
+    type: post.post_type.replace(/_/g, " "),
+    status: post.status,
+    message: post.message,
+  }));
+
+  return rows.length === 0 ? (
+    <Card>
+      <EmptyState
+        title="No Facebook posts yet"
+        description="Post a booking to your business page from its booking details."
+        actions={<Button label="View bookings" variant="secondary" href="/admin/bookings" />}
+      />
+    </Card>
+  ) : (
+    <div className="flex flex-col gap-4">
+      <div className="md:hidden">
+        <Card padding={0}>
+          <List hasDividers>
+            {rows.map((row) => (
+              <ListItem
+                key={row.id}
+                href={row.href}
+                label={row.guest}
+                align="first-line"
+                description={
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <Text type="supporting" color="secondary" hasTabularNumbers>
+                      {row.time} · {row.admin}
+                    </Text>
+                    <Text type="supporting" color="secondary" maxLines={1} hasTruncateTooltip={false}>
+                      {row.message}
+                    </Text>
                   </span>
-                </TableCell>
-                <TableCell className="text-sm capitalize">{post.post_type.replace("_", " ")}</TableCell>
-                <TableCell>
-                  <Link href={`/admin/bookings/${post.booking_id}`} className="hover:underline text-sm">
-                    {post.bookings?.guest_name ?? "—"}
-                  </Link>
-                </TableCell>
-                <TableCell className="text-sm">{post.admins?.full_name ?? "—"}</TableCell>
-                <TableCell className="text-sm max-w-xs truncate">{post.message}</TableCell>
-              </TableRow>
+                }
+                endContent={<StatusBadge kind="post" value={row.status} />}
+              />
             ))}
-          </TableBody>
-        </Table>
+          </List>
+        </Card>
       </div>
+
+      <div className="hidden md:block">
+        <Card padding={0}>
+          <Table hasHover>
+            <TableHeader>
+              <TableRow isHeaderRow>
+                <TableHeaderCell>Posted At</TableHeaderCell>
+                <TableHeaderCell>Status</TableHeaderCell>
+                <TableHeaderCell>Type</TableHeaderCell>
+                <TableHeaderCell>Booking</TableHeaderCell>
+                <TableHeaderCell>Admin</TableHeaderCell>
+                <TableHeaderCell>Message</TableHeaderCell>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.id}>
+                  <TableCell className="whitespace-nowrap">
+                    <Text color="secondary" hasTabularNumbers>
+                      {row.time}
+                    </Text>
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge kind="post" value={row.status} />
+                  </TableCell>
+                  <TableCell className="capitalize whitespace-nowrap">{row.type}</TableCell>
+                  <TableCell>
+                    <Link href={row.href}>{row.guest}</Link>
+                  </TableCell>
+                  <TableCell>
+                    <Text color={row.admin === UNKNOWN ? "secondary" : undefined}>{row.admin}</Text>
+                  </TableCell>
+                  <TableCell className="max-w-xs">
+                    <Text color="secondary" maxLines={1}>
+                      {row.message}
+                    </Text>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
+      </div>
+      <ServerPagination page={page} pageSize={PAGE_SIZE} totalItems={total} noun="posts" />
     </div>
   );
 }

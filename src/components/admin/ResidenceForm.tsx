@@ -1,21 +1,39 @@
 "use client";
 
-import { useForm } from "react-hook-form";
+// Responsive contract: one 640px column of Sections (Details, Public page, Location,
+// Facebook), fields stacked full width at every size. The map height grows from phones to
+// sm+. Actions are full-width and stacked on phones, inline from sm up. The map chunk loads
+// client-only, so a same-size Skeleton holds its place. After an edit saves, router.refresh()
+// runs in a transition and the Update button stays loading until the page data is reloaded.
+
+import { useRef, useTransition } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
+import { InputGroup, InputGroupText } from "@astryxdesign/core/InputGroup";
+import { Section } from "@astryxdesign/core/Section";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { useToast } from "@astryxdesign/core/Toast";
 
-const MapPicker = dynamic(() => import("@/components/admin/MapPicker"), { ssr: false });
-
-function Req() {
-  return <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500 mb-0.5 ml-1 align-middle" />;
-}
+const MapPicker = dynamic(() => import("@/components/admin/MapPicker"), {
+  ssr: false,
+  // Same footprint as MapPicker (map h-64 / sm:h-80 plus its hint line) so nothing jumps.
+  loading: () => (
+    <div className="flex flex-col gap-2" role="status" aria-busy="true" aria-label="Loading map">
+      <div className="h-64 w-full sm:h-80">
+        <Skeleton />
+      </div>
+      <Skeleton width="60%" height={14} index={1} />
+    </div>
+  ),
+});
 
 function slugify(str: string): string {
   return str
@@ -49,10 +67,14 @@ interface ResidenceFormProps {
 
 export default function ResidenceForm({ residenceId, defaultValues }: ResidenceFormProps) {
   const router = useRouter();
+  const [isRefreshing, startRefresh] = useTransition();
+  const showToast = useToast();
   const isEditing = !!residenceId;
+  // The slug follows the name until the admin edits the slug by hand.
+  const slugEditedByHand = useRef(!!defaultValues?.slug);
 
   const {
-    register,
+    control,
     handleSubmit,
     setValue,
     watch,
@@ -60,15 +82,19 @@ export default function ResidenceForm({ residenceId, defaultValues }: ResidenceF
   } = useForm<FormData>({
     resolver: zodResolver(residenceSchema),
     defaultValues: {
+      name: "",
+      description: "",
+      address: "",
+      facebook_page_id: "",
+      meta_page_access_token: "",
       ...defaultValues,
       slug: defaultValues?.slug ?? "",
     },
   });
 
-  function handleNameBlur(e: React.FocusEvent<HTMLInputElement>) {
-    const currentSlug = watch("slug");
-    if (!currentSlug) {
-      setValue("slug", slugify(e.target.value), { shouldValidate: true });
+  function handleNameChange(name: string) {
+    if (!slugEditedByHand.current) {
+      setValue("slug", slugify(name), { shouldValidate: true });
     }
   }
 
@@ -84,101 +110,187 @@ export default function ResidenceForm({ residenceId, defaultValues }: ResidenceF
 
     if (!res.ok) {
       const err = await res.json();
-      toast.error(err.error ?? "Failed to save residence");
+      showToast({
+        body: typeof err.error === "string" ? err.error : "Failed to save residence",
+        type: "error",
+      });
       return;
     }
 
-    toast.success(isEditing ? "Residence updated" : "Residence created");
+    showToast({ body: isEditing ? "Residence updated" : "Residence created" });
     if (isEditing) {
-      router.refresh();
+      startRefresh(() => router.refresh());
     } else {
       router.push("/admin/residences");
     }
   }
 
+  const latitude = watch("latitude");
+  const longitude = watch("longitude");
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 max-w-2xl">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="space-y-1 sm:col-span-2">
-          <Label htmlFor="name">
-            Residence Name <Req />
-          </Label>
-          <Input id="name" {...register("name")} onBlur={handleNameBlur} />
-          {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
-        </div>
+    <form onSubmit={handleSubmit(onSubmit)} className="flex w-full max-w-[640px] flex-col gap-8">
+      <Section variant="transparent" padding={0}>
+        <div className="flex flex-col gap-4">
+          <Heading level={2}>Details</Heading>
+          <Controller
+            control={control}
+            name="name"
+            render={({ field }) => (
+              <TextInput
+                label="Residence Name"
+                isRequired
+                width="100%"
+                autoCapitalize="words"
+                value={field.value ?? ""}
+                onChange={(v) => {
+                  field.onChange(v);
+                  handleNameChange(v);
+                }}
+                status={errors.name ? { type: "error", message: errors.name.message } : undefined}
+              />
+            )}
+          />
 
-        <div className="space-y-1 sm:col-span-2">
-          <Label htmlFor="slug">Public URL Slug</Label>
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground shrink-0">/r/</span>
-            <Input
-              id="slug"
-              placeholder="my-residence"
-              {...register("slug")}
-              onChange={(e) => setValue("slug", slugify(e.target.value), { shouldValidate: true })}
+          <Controller
+            control={control}
+            name="description"
+            render={({ field }) => (
+              <TextArea
+                label="Description"
+                rows={3}
+                width="100%"
+                value={field.value ?? ""}
+                onChange={(v) => field.onChange(v)}
+              />
+            )}
+          />
+        </div>
+      </Section>
+
+      <Section variant="transparent" padding={0}>
+        <div className="flex flex-col gap-4">
+          <Heading level={2}>Public page</Heading>
+          <Controller
+            control={control}
+            name="slug"
+            render={({ field }) => (
+              <InputGroup
+                label="Public URL Slug"
+                description="Auto-generated from name. This becomes the public page URL."
+                status={errors.slug ? { type: "error", message: errors.slug.message } : undefined}
+              >
+                <InputGroupText>/r/</InputGroupText>
+                <TextInput
+                  label="Slug"
+                  isLabelHidden
+                  width="100%"
+                  placeholder="my-residence"
+                  autoCapitalize="none"
+                  hasAutoCorrect={false}
+                  value={field.value ?? ""}
+                  onChange={(v) => {
+                    slugEditedByHand.current = v.length > 0;
+                    setValue("slug", slugify(v), { shouldValidate: true });
+                  }}
+                />
+              </InputGroup>
+            )}
+          />
+        </div>
+      </Section>
+
+      <Section variant="transparent" padding={0}>
+        <div className="flex flex-col gap-4">
+          <Heading level={2}>Location</Heading>
+          <Controller
+            control={control}
+            name="address"
+            render={({ field }) => (
+              <TextInput
+                label="Address"
+                width="100%"
+                autoComplete="street-address"
+                value={field.value ?? ""}
+                onChange={(v) => field.onChange(v)}
+              />
+            )}
+          />
+
+          <div className="flex flex-col gap-1.5">
+            <Text weight="medium" display="block">
+              Map pin
+            </Text>
+            <MapPicker
+              lat={latitude}
+              lng={longitude}
+              onChange={({ lat, lng }) => {
+                setValue("latitude", lat, { shouldValidate: true });
+                setValue("longitude", lng, { shouldValidate: true });
+              }}
             />
+            {(latitude || longitude) && (
+              <Text type="supporting" color="secondary" hasTabularNumbers display="block">
+                {latitude?.toFixed(6)}, {longitude?.toFixed(6)}
+              </Text>
+            )}
           </div>
-          {errors.slug && <p className="text-xs text-destructive">{errors.slug.message}</p>}
-          <p className="text-xs text-muted-foreground">Auto-generated from name. This becomes the public page URL.</p>
         </div>
+      </Section>
 
-        <div className="space-y-1 sm:col-span-2">
-          <Label htmlFor="description">Description</Label>
-          <Textarea id="description" rows={3} {...register("description")} />
-        </div>
-
-        <div className="space-y-1 sm:col-span-2">
-          <Label htmlFor="address">Address</Label>
-          <Input id="address" {...register("address")} />
-        </div>
-
-        <div className="space-y-1 sm:col-span-2">
-          <Label>Location</Label>
-          <MapPicker
-            lat={watch("latitude")}
-            lng={watch("longitude")}
-            onChange={({ lat, lng }) => {
-              setValue("latitude", lat, { shouldValidate: true });
-              setValue("longitude", lng, { shouldValidate: true });
-            }}
+      <Section variant="transparent" padding={0}>
+        <div className="flex flex-col gap-4">
+          <Heading level={2}>Facebook</Heading>
+          <Controller
+            control={control}
+            name="facebook_page_id"
+            render={({ field }) => (
+              <TextInput
+                label="Facebook Page ID"
+                width="100%"
+                inputMode="numeric"
+                placeholder="Meta Page ID for auto-posting"
+                description="Found in your Facebook Page settings. Required for auto-posting."
+                value={field.value ?? ""}
+                onChange={(v) => field.onChange(v)}
+              />
+            )}
           />
-          {(watch("latitude") || watch("longitude")) && (
-            <p className="text-xs text-muted-foreground">
-              {watch("latitude")?.toFixed(6)}, {watch("longitude")?.toFixed(6)}
-            </p>
-          )}
-        </div>
 
-        <div className="space-y-1 sm:col-span-2">
-          <Label htmlFor="facebook_page_id">Facebook Page ID</Label>
-          <Input id="facebook_page_id" placeholder="Meta Page ID for auto-posting" {...register("facebook_page_id")} />
-          <p className="text-xs text-muted-foreground">
-            Found in your Facebook Page settings. Required for auto-posting.
-          </p>
-        </div>
-
-        <div className="space-y-1 sm:col-span-2">
-          <Label htmlFor="meta_page_access_token">Meta Page Access Token</Label>
-          <Input
-            id="meta_page_access_token"
-            type="password"
-            placeholder="Long-lived Page Access Token"
-            {...register("meta_page_access_token")}
+          <Controller
+            control={control}
+            name="meta_page_access_token"
+            render={({ field }) => (
+              <TextInput
+                label="Meta Page Access Token"
+                type="password"
+                width="100%"
+                autoComplete="off"
+                placeholder="Long-lived Page Access Token"
+                description="Long-lived token from Meta for Developers: Tools > Access Token Debugger. Required for Facebook auto-posting."
+                value={field.value ?? ""}
+                onChange={(v) => field.onChange(v)}
+              />
+            )}
           />
-          <p className="text-xs text-muted-foreground">
-            Long-lived token from Meta for Developers → Tools → Access Token Debugger. Required for Facebook
-            auto-posting.
-          </p>
         </div>
-      </div>
+      </Section>
 
-      <div className="flex gap-3">
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? "Saving…" : isEditing ? "Update Residence" : "Create Residence"}
-        </Button>
-        <Button type="button" variant="outline" onClick={() => router.back()}>
-          Cancel
-        </Button>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Button
+          type="submit"
+          variant="primary"
+          label={isSubmitting || isRefreshing ? "Saving…" : isEditing ? "Update Residence" : "Create Residence"}
+          isLoading={isSubmitting || isRefreshing}
+          className="w-full sm:w-auto"
+        />
+        <Button
+          type="button"
+          variant="secondary"
+          label="Cancel"
+          onClick={() => router.back()}
+          className="w-full sm:w-auto"
+        />
       </div>
     </form>
   );

@@ -1,11 +1,17 @@
+// Responsive contract: PageHero ("Edit residence" + name, Back action wraps under the title on
+// phones), then one 640px column: the ResidenceForm sections, then the Cover image, Amenities
+// and Inclusions sections. Everything stacks on phones; only widths change at sm+.
 import type { Metadata } from "next";
 import type { Residence, ResidenceAmenity, ResidenceInclusion } from "@/types";
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
+import { Button } from "@astryxdesign/core/Button";
+import { Divider } from "@astryxdesign/core/Divider";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Section } from "@astryxdesign/core/Section";
+import { Text } from "@astryxdesign/core/Text";
 import { ArrowLeft } from "lucide-react";
+import PageHero from "@/components/admin/PageHero";
 import ResidenceForm from "@/components/admin/ResidenceForm";
 import ResidenceCoverUpload from "@/components/admin/ResidenceCoverUpload";
 import AmenitiesManager from "@/components/admin/AmenitiesManager";
@@ -35,15 +41,14 @@ export default async function EditResidencePage({
   if (!residence) notFound();
 
   return (
-    <div className="space-y-8 max-w-2xl">
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/admin/residences">
-            <ArrowLeft className="h-4 w-4 mr-1" /> Back
-          </Link>
-        </Button>
-        <h2 className="text-xl font-semibold">Edit Residence — {residence.name}</h2>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHero
+        heading="Edit residence"
+        leadingText={residence.name}
+        actions={
+          <Button href="/admin/residences" variant="ghost" label="Back" icon={<ArrowLeft className="h-4 w-4" />} />
+        }
+      />
 
       <ResidenceForm
         residenceId={id}
@@ -59,44 +64,51 @@ export default async function EditResidencePage({
         }}
       />
 
-      <Separator />
+      <Divider className="max-w-[640px]" />
 
-      <div className="space-y-3">
-        <div>
-          <h3 className="font-semibold">Cover Image</h3>
-          <p className="text-sm text-muted-foreground">
-            This photo is shown as the hero background on the public page.
-          </p>
-        </div>
-        <ResidenceCoverUpload
-          residenceId={id}
-          currentCoverUrl={residence.cover_image_url ?? null}
-        />
-      </div>
+      <div className="flex w-full max-w-[640px] flex-col gap-8">
+        <EditSection
+          heading="Cover image"
+          description="This photo is shown as the hero background on the public page."
+        >
+          <ResidenceCoverUpload residenceId={id} currentCoverUrl={residence.cover_image_url ?? null} />
+        </EditSection>
 
-      <Separator />
+        <EditSection heading="Amenities" description="Facilities and features available at this residence.">
+          <AmenitiesManager residenceId={id} initialAmenities={amenities} />
+        </EditSection>
 
-      <div className="space-y-3">
-        <div>
-          <h3 className="font-semibold">Amenities</h3>
-          <p className="text-sm text-muted-foreground">
-            Facilities and features available at this residence.
-          </p>
-        </div>
-        <AmenitiesManager residenceId={id} initialAmenities={amenities} />
-      </div>
-
-      <Separator />
-
-      <div className="space-y-3">
-        <div>
-          <h3 className="font-semibold">Inclusions</h3>
-          <p className="text-sm text-muted-foreground">
-            What&apos;s included with every stay (e.g. free parking, bedsheets).
-          </p>
-        </div>
-        <InclusionsManager residenceId={id} initialInclusions={inclusions} />
+        <EditSection
+          heading="Inclusions"
+          description="What's included with every stay (e.g. free parking, bedsheets)."
+        >
+          <InclusionsManager residenceId={id} initialInclusions={inclusions} />
+        </EditSection>
       </div>
     </div>
+  );
+}
+
+function EditSection({
+  heading,
+  description,
+  children,
+}: {
+  heading: string;
+  description: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Section variant="transparent" padding={0}>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <Heading level={2}>{heading}</Heading>
+          <Text as="p" color="secondary" display="block" textWrap="pretty">
+            {description}
+          </Text>
+        </div>
+        {children}
+      </div>
+    </Section>
   );
 }

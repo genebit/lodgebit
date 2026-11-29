@@ -1,10 +1,15 @@
 "use client";
 
+// Responsive contract: a Card panel at full column width; heading, one line of context, the
+// editable message (full width) and the Post button. Nothing side by side, so it holds at 390.
+
 import { useState } from "react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@astryxdesign/core/Button";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { Card } from "@astryxdesign/core/Card";
+import { useToast } from "@astryxdesign/core/Toast";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
 import { Share2 } from "lucide-react";
 import { format } from "date-fns";
 
@@ -21,6 +26,7 @@ export default function FacebookPostButton({ bookingId, checkIn, checkOut, unitN
 
   const [message, setMessage] = useState(defaultMessage);
   const [posting, setPosting] = useState(false);
+  const showToast = useToast();
 
   async function handlePost() {
     setPosting(true);
@@ -33,13 +39,16 @@ export default function FacebookPostButton({ bookingId, checkIn, checkOut, unitN
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        toast.error(data.error ?? "Failed to post to Facebook");
+        showToast({
+          body: typeof data.error === "string" ? data.error : "Failed to post to Facebook",
+          type: "error",
+        });
         return;
       }
 
-      toast.success("Posted to Facebook successfully");
+      showToast({ body: "Posted to Facebook successfully" });
     } catch {
-      toast.error("Failed to post to Facebook");
+      showToast({ body: "Failed to post to Facebook", type: "error" });
     } finally {
       setPosting(false);
     }
@@ -47,18 +56,31 @@ export default function FacebookPostButton({ bookingId, checkIn, checkOut, unitN
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Share2 className="h-4 w-4" /> Post to Facebook
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <Textarea rows={6} value={message} onChange={(e) => setMessage(e.target.value)} />
-        <Button onClick={handlePost} disabled={posting} size="sm">
-          <Share2 className="h-4 w-4 mr-1" />
-          {posting ? "Posting…" : "Post to Facebook"}
-        </Button>
-      </CardContent>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <Heading level={2}>Post to Facebook</Heading>
+          <Text color="secondary" display="block">
+            Share this booking on the residence&apos;s Facebook page. Edit the message first if needed.
+          </Text>
+        </div>
+        <TextArea
+          label="Facebook post message"
+          isLabelHidden
+          rows={6}
+          width="100%"
+          value={message}
+          onChange={setMessage}
+        />
+        <div>
+          <Button
+            label={posting ? "Posting…" : "Post to Facebook"}
+            variant="primary"
+            icon={<Share2 className="h-4 w-4" />}
+            onClick={handlePost}
+            isDisabled={posting}
+          />
+        </div>
+      </div>
     </Card>
   );
 }

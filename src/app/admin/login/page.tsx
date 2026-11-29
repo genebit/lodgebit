@@ -1,18 +1,25 @@
 "use client";
 
+/*
+ * Responsive contract (admin sign in, outside the admin shell):
+ * - Phones and tablets (<lg): one full-height column (min-h-[100dvh]), logo, heading, Google
+ *   button, "or" divider and the email/password form in a 400px column; large touch targets.
+ * - lg+: split layout; the product illustration sits on a muted surface on the left and the
+ *   same form column is centered on the right.
+ */
+
 import Image from "next/image";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-
-function Req() {
-  return <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500 mb-0.5 ml-1 align-middle" />;
-}
+import { Button } from "@astryxdesign/core/Button";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Divider } from "@astryxdesign/core/Divider";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
 
 /* Google "G" logo SVG */
 function GoogleIcon() {
@@ -48,11 +55,14 @@ type FormData = z.infer<typeof schema>;
 export default function LoginPage() {
   const router = useRouter();
   const {
-    register,
+    control,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm<FormData>({ resolver: zodResolver(schema) });
+  } = useForm<FormData>({
+    resolver: zodResolver(schema),
+    defaultValues: { email: "", password: "" },
+  });
 
   async function onSubmit(data: FormData) {
     const result = await signIn("credentials", {
@@ -61,7 +71,8 @@ export default function LoginPage() {
       redirect: false,
     });
 
-    if (result?.ok) {
+    // next-auth v5 answers a rejected sign-in with ok: true and the reason in `error`.
+    if (result?.ok && !result.error) {
       router.push("/admin/dashboard");
       router.refresh();
     } else {
@@ -74,83 +85,102 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen grid grid-cols-1 lg:grid-cols-2">
-      <div className="hidden lg:flex flex-col items-center justify-center bg-primary text-primary-foreground p-12 gap-8 relative overflow-hidden">
-        {/* Animated background orbs */}
-        <div className="login-orb-1 absolute -top-24 -left-24 w-96 h-96 rounded-full bg-violet-500/20 blur-3xl pointer-events-none" />
-        <div className="login-orb-2 absolute -bottom-32 -right-16 w-80 h-80 rounded-full bg-indigo-400/20 blur-3xl pointer-events-none" />
-        <div className="login-orb-3 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 rounded-full bg-blue-500/10 blur-2xl pointer-events-none" />
-
-        <div className="w-full relative z-10">
-          <Image
-            src="/images/illustration/lodgebit-illustration.png"
-            alt="Lodgebit dashboard preview"
-            width={1080}
-            height={1080}
-            className="w-full h-auto rounded-2xl"
-          />
-        </div>
-        <div className="text-center space-y-2 max-w-xs relative z-10">
-          <h1 className="text-2xl font-bold">Manage your properties with ease</h1>
-          <p className="text-sm text-primary-foreground/70">
-            Lodgebit — track bookings, scan contracts, and keep everything in one place.
-          </p>
+    <main className="grid min-h-[100dvh] grid-cols-1 bg-card lg:grid-cols-2">
+      {/* Desktop-only showcase panel: the product illustration on the body surface. */}
+      <div className="hidden flex-col items-center justify-center gap-10 border-r border-border bg-background p-12 lg:flex">
+        <Image
+          src="/images/illustration/lodgebit-illustration.png"
+          alt="Lodgebit dashboard preview"
+          width={1773}
+          height={1183}
+          priority
+          className="h-auto w-full max-w-[560px]"
+        />
+        <div className="flex max-w-sm flex-col gap-2">
+          <Heading level={2} justify="center" textWrap="balance" className="font-display text-[1.75rem]">
+            Manage your properties with ease
+          </Heading>
+          <Text as="p" display="block" color="secondary" justify="center" textWrap="pretty">
+            Track bookings, scan contracts, and keep everything in one place.
+          </Text>
         </div>
       </div>
 
-      <div className="flex items-center justify-center px-6 py-12 bg-background">
-        <div className="w-full max-w-sm space-y-8">
-          <div className="space-y-2">
-            <Image src="/images/logo/logo.svg" alt="Lodgebit" width={130} height={40} className="h-10 w-auto" />
-            <p className="text-sm text-muted-foreground">Sign in to the admin panel</p>
+      <div className="flex flex-col justify-center px-5 py-10 sm:px-8">
+        <div className="mx-auto flex w-full max-w-[400px] flex-col gap-8">
+          <div className="flex flex-col gap-4">
+            <Image src="/images/logo/logo.svg" alt="Lodgebit" width={130} height={40} className="h-10 w-auto self-start" />
+            <div className="flex flex-col gap-1">
+              <Heading level={1} className="font-display text-[2rem] sm:text-[2.25rem]">Sign in to the admin panel</Heading>
+              <Text as="p" display="block" color="secondary">
+                Use your Google account or your admin email.
+              </Text>
+            </div>
           </div>
 
-          <div className="space-y-4">
-            <Button type="button" variant="outline" className="w-full" onClick={handleGoogleSignIn}>
-              <GoogleIcon />
-              <span className="ml-2">Sign in with Google</span>
-            </Button>
+          <div className="flex flex-col gap-5">
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              width="100%"
+              label="Sign in with Google"
+              icon={<GoogleIcon />}
+              onClick={handleGoogleSignIn}
+            />
 
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-background px-2 text-muted-foreground">or</span>
-              </div>
-            </div>
+            <Divider label="or" />
 
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-              <div className="space-y-1">
-                <Label htmlFor="email">
-                  Email <Req />
-                </Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="admin@example.com"
-                  autoComplete="email"
-                  {...register("email")}
-                />
-                {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="password">
-                  Password <Req />
-                </Label>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="••••••••"
-                  autoComplete="current-password"
-                  {...register("password")}
-                />
-                {errors.password && <p className="text-xs text-destructive">{errors.password.message}</p>}
-              </div>
-              {errors.root && <p className="text-sm text-destructive text-center">{errors.root.message}</p>}
-              <Button type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting ? "Signing in…" : "Sign In"}
-              </Button>
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
+              <Controller
+                control={control}
+                name="email"
+                render={({ field }) => (
+                  <TextInput
+                    label="Email"
+                    type="email"
+                    size="lg"
+                    isRequired
+                    placeholder="admin@example.com"
+                    autoComplete="email"
+                    inputMode="email"
+                    autoCapitalize="none"
+                    enterKeyHint="next"
+                    htmlName={field.name}
+                    value={field.value}
+                    onChange={(v) => field.onChange(v)}
+                    status={errors.email ? { type: "error", message: errors.email.message } : undefined}
+                  />
+                )}
+              />
+              <Controller
+                control={control}
+                name="password"
+                render={({ field }) => (
+                  <TextInput
+                    label="Password"
+                    type="password"
+                    size="lg"
+                    isRequired
+                    placeholder="Your password"
+                    autoComplete="current-password"
+                    enterKeyHint="go"
+                    htmlName={field.name}
+                    value={field.value}
+                    onChange={(v) => field.onChange(v)}
+                    status={errors.password ? { type: "error", message: errors.password.message } : undefined}
+                  />
+                )}
+              />
+              {errors.root && <Banner status="error" title={errors.root.message} />}
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                width="100%"
+                label={isSubmitting ? "Signing in…" : "Sign In"}
+                isLoading={isSubmitting}
+              />
             </form>
           </div>
         </div>

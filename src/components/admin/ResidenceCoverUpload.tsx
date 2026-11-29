@@ -1,10 +1,16 @@
 "use client";
 
+// Responsive contract: 16:9 cover preview, full width on phones and capped at 384px from sm;
+// the upload button is full-width on phones. While the upload and save requests run, a
+// Skeleton fills the preview frame (aria-busy) until the new cover URL is saved.
+
 import { useState, useRef } from "react";
 import Image from "next/image";
-import { toast } from "sonner";
-import { Upload, Loader2, ImageIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Upload, ImageIcon } from "lucide-react";
+import { Button } from "@astryxdesign/core/Button";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Text } from "@astryxdesign/core/Text";
+import { useToast } from "@astryxdesign/core/Toast";
 
 interface ResidenceCoverUploadProps {
   residenceId: string;
@@ -16,6 +22,7 @@ export default function ResidenceCoverUpload({ residenceId, currentCoverUrl }: R
   const [imgError, setImgError] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const showToast = useToast();
 
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -23,7 +30,7 @@ export default function ResidenceCoverUpload({ residenceId, currentCoverUrl }: R
 
     const allowed = ["image/png", "image/jpeg"];
     if (!allowed.includes(file.type)) {
-      toast.error("Only PNG and JPG files are allowed.");
+      showToast({ body: "Only PNG and JPG files are allowed.", type: "error" });
       if (fileRef.current) fileRef.current.value = "";
       return;
     }
@@ -60,9 +67,9 @@ export default function ResidenceCoverUpload({ residenceId, currentCoverUrl }: R
 
       setCoverUrl(publicUrl);
       setImgError(false);
-      toast.success("Cover image updated");
+      showToast({ body: "Cover image updated" });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Upload failed");
+      showToast({ body: err instanceof Error ? err.message : "Upload failed", type: "error" });
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -70,41 +77,47 @@ export default function ResidenceCoverUpload({ residenceId, currentCoverUrl }: R
   }
 
   return (
-    <div className="space-y-4">
-      <div className="relative w-full aspect-video max-w-sm rounded-2xl overflow-hidden bg-muted border">
-        {coverUrl && !imgError ? (
+    <div className="flex flex-col gap-4">
+      <div
+        className="relative aspect-video w-full overflow-hidden rounded-lg border border-border bg-muted sm:max-w-sm"
+        aria-busy={uploading || undefined}
+      >
+        {uploading ? (
+          <Skeleton radius="none" />
+        ) : coverUrl && !imgError ? (
           <Image
             src={coverUrl}
             alt="Cover"
             fill
+            sizes="(max-width: 640px) 100vw, 384px"
             className="object-cover"
             onError={() => setImgError(true)}
             unoptimized
           />
         ) : (
-          <div className="flex flex-col items-center justify-center h-full gap-2 text-muted-foreground">
-            <ImageIcon className="h-8 w-8" />
-            <p className="text-xs">{imgError ? "Failed to load image" : "No cover image yet"}</p>
+          <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
+            <ImageIcon className="h-8 w-8" aria-hidden />
+            <Text type="supporting" color="secondary">
+              {imgError ? "Failed to load image" : "No cover image yet"}
+            </Text>
           </div>
         )}
       </div>
 
-      <div>
+      <div className="flex flex-col items-start gap-2">
         <input ref={fileRef} type="file" accept="image/png,image/jpeg" className="hidden" onChange={handleUpload} />
-        <Button type="button" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading}>
-          {uploading ? (
-            <>
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Uploading…
-            </>
-          ) : (
-            <>
-              <Upload className="h-4 w-4 mr-2" /> {coverUrl ? "Replace Cover" : "Upload Cover"}
-            </>
-          )}
-        </Button>
-        <p className="text-xs text-muted-foreground mt-1">
+        <Button
+          type="button"
+          label={uploading ? "Uploading…" : coverUrl ? "Replace Cover" : "Upload Cover"}
+          variant="secondary"
+          icon={<Upload className="h-4 w-4" />}
+          onClick={() => fileRef.current?.click()}
+          isLoading={uploading}
+          className="w-full sm:w-auto"
+        />
+        <Text type="supporting" color="secondary" display="block" textWrap="pretty">
           PNG and JPG only. This image appears as the hero background on the public page.
-        </p>
+        </Text>
       </div>
     </div>
   );
