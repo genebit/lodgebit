@@ -3,7 +3,7 @@
 // real scrolling TabList), then the same RowsSkeleton the page's keyed Suspense uses.
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import RowsSkeleton from "@/components/admin/RowsSkeleton";
-import { HeroSkeleton, LoadingRegion } from "@/components/admin/PageSkeletons";
+import { HeroSkeleton, LoadingRegion, SearchSkeleton } from "@/components/admin/PageSkeletons";
 
 const TAB_WIDTHS = [32, 64, 76, 76, 72];
 
@@ -11,6 +11,7 @@ export default function BookingsLoading() {
   return (
     <LoadingRegion label="Loading bookings">
       <HeroSkeleton actions={1} />
+      <SearchSkeleton />
       <div className="flex gap-6 overflow-hidden border-b border-border pb-3">
         {TAB_WIDTHS.map((w, i) => (
           <div key={i} className="shrink-0">

@@ -4,8 +4,12 @@
  *   whole row links to the booking; description = timestamp · admin, then a one-line message
  *   preview; endContent = post status badge.
  * - md+: the same rows as a Table (`hidden md:block`), tabular timestamps, message truncated.
- * - No posts: EmptyState with a link to bookings (posts are made from a booking).
- * - Server-paginated (PAGE_SIZE per page via `?page=`): results sit in a <Suspense> keyed by page
+ * - No posts: EmptyState with a link to bookings (posts are made from a booking). No search
+ *   matches: NoSearchResults.
+ * - Search field (ListSearch, `?q=`) under the hero: guest name, message, post type or status,
+ *   every word must match.
+ * - Server-paginated (PAGE_SIZE per page via `?page=`): results sit in a <Suspense> keyed by
+ *   query + page
  *   whose fallback is a RowsSkeleton, so every page change shows the skeleton; ServerPagination
  *   (summary + compact pager on phones, numbered pages from sm) sits under the rows.
  */
@@ -26,6 +30,9 @@ import { StatusBadge } from "@/components/admin/StatusBadge";
 import RowsSkeleton from "@/components/admin/RowsSkeleton";
 import ServerPagination from "@/components/admin/ServerPagination";
 import PageOutOfRange from "@/components/admin/PageOutOfRange";
+import ListSearch from "@/components/admin/ListSearch";
+import NoSearchResults from "@/components/admin/NoSearchResults";
+import { ids, listHref, parseSearch, searchWords, wordFilter } from "@/lib/search";
 import { PAGE_SIZE, pageRange, parsePage } from "@/lib/pagination";
 
 export const metadata: Metadata = { title: "Facebook Posts" };
@@ -46,32 +53,43 @@ export default async function FacebookPage({
 }) {
   const sp = await searchParams;
   const page = parsePage(sp.page);
+  const q = parseSearch(sp.q);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHero heading="Facebook Posts" leadingText="Track and view all Facebook posts to business page." />
-      <Suspense key={`${page}`} fallback={<RowsSkeleton rows={8} columns={POST_COLUMNS} />}>
-        <PostsResults page={page} />
+      <ListSearch label="Search Facebook posts" placeholder="Search by guest, message or status" />
+      <Suspense key={`${q}-${page}`} fallback={<RowsSkeleton rows={8} columns={POST_COLUMNS} />}>
+        <PostsResults q={q} page={page} />
       </Suspense>
     </div>
   );
 }
 
-async function PostsResults({ page }: { page: number }) {
+async function PostsResults({ q, page }: { q: string; page: number }) {
   const [from, to] = pageRange(page);
   const supabase = await createClient();
-  const { data, count } = await supabase
+  let query = supabase
     .from("fb_posts")
     .select("*, bookings(guest_name), admins(full_name)", { count: "exact" })
-    .order("posted_at", { ascending: false })
-    .range(from, to);
+    .order("posted_at", { ascending: false });
+  for (const word of searchWords(q)) {
+    const { data: bookings } = await supabase.from("bookings").select("id").ilike("guest_name", `%${word}%`);
+    query = query.or(
+      wordFilter(word, ["message", "post_type", "status"], [{ idColumn: "booking_id", ids: ids(bookings) }]),
+    );
+  }
+  const { data, count } = await query.range(from, to);
 
   const posts = (data ?? []) as FbPostRow[];
   const total = count ?? 0;
 
   // Past the last page: PostgREST returns an error and no rows for an out-of-range .range().
   if (posts.length === 0 && page > 1) {
-    return <PageOutOfRange href="/admin/facebook" noun="posts" />;
+    return <PageOutOfRange href={listHref("/admin/facebook", { q })} noun="posts" />;
+  }
+  if (posts.length === 0 && q) {
+    return <NoSearchResults query={q} noun="posts" clearHref="/admin/facebook" />;
   }
 
   const rows = posts.map((post) => ({

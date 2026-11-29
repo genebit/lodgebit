@@ -2,7 +2,10 @@
 // phones). Residences are discrete items, so each is a Card in a reflowing Grid (min 280px,
 // max 3 columns): one column at 390, up to three at 1280. Cover thumbnail (16:9) on top when
 // the residence has one; edit IconButton, availability count, Facebook status and public link.
-// Server-paginated (PAGE_SIZE per page via `?page=`): the grid sits in a <Suspense> keyed by page
+// Search field (ListSearch, `?q=`) under the hero: name, address or slug, every word must
+// match; no matches shows NoSearchResults.
+// Server-paginated (PAGE_SIZE per page via `?page=`): the grid sits in a <Suspense> keyed by
+// query + page
 // whose fallback is a CardGridSkeleton; ServerPagination sits under the grid.
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -24,6 +27,9 @@ import ServerPagination from "@/components/admin/ServerPagination";
 import PageOutOfRange from "@/components/admin/PageOutOfRange";
 import { CardGridSkeleton } from "@/components/admin/PageSkeletons";
 import { PAGE_SIZE, pageRange, parsePage } from "@/lib/pagination";
+import ListSearch from "@/components/admin/ListSearch";
+import NoSearchResults from "@/components/admin/NoSearchResults";
+import { listHref, parseSearch, searchWords, wordFilter } from "@/lib/search";
 
 export const metadata: Metadata = { title: "Residences" };
 
@@ -38,6 +44,7 @@ export default async function ResidencesPage({
 }) {
   const sp = await searchParams;
   const page = parsePage(sp.page);
+  const q = parseSearch(sp.q);
 
   return (
     <div className="flex flex-col gap-6">
@@ -53,28 +60,35 @@ export default async function ResidencesPage({
           />
         }
       />
-      <Suspense key={`${page}`} fallback={<CardGridSkeleton cards={3} />}>
-        <ResidencesResults page={page} />
+      <ListSearch label="Search residences" placeholder="Search by name or address" />
+      <Suspense key={`${q}-${page}`} fallback={<CardGridSkeleton cards={3} />}>
+        <ResidencesResults q={q} page={page} />
       </Suspense>
     </div>
   );
 }
 
-async function ResidencesResults({ page }: { page: number }) {
+async function ResidencesResults({ q, page }: { q: string; page: number }) {
   const [from, to] = pageRange(page);
   const supabase = await createClient();
-  const { data, count } = await supabase
+  let query = supabase
     .from("residences")
     .select("*, units(id, is_available)", { count: "exact" })
-    .order("name")
-    .range(from, to);
+    .order("name");
+  for (const word of searchWords(q)) {
+    query = query.or(wordFilter(word, ["name", "address", "slug"]));
+  }
+  const { data, count } = await query.range(from, to);
 
   const residences = (data ?? []) as ResidenceRow[];
   const total = count ?? 0;
 
   // Past the last page: PostgREST returns an error and no rows for an out-of-range .range().
   if (residences.length === 0 && page > 1) {
-    return <PageOutOfRange href="/admin/residences" noun="residences" />;
+    return <PageOutOfRange href={listHref("/admin/residences", { q })} noun="residences" />;
+  }
+  if (residences.length === 0 && q) {
+    return <NoSearchResults query={q} noun="residences" clearHref="/admin/residences" />;
   }
 
   return residences.length === 0 ? (

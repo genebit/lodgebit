@@ -3,8 +3,11 @@
  * - Phones (<md): one column of List rows inside a Card (`md:hidden`). Label = guest name, the
  *   whole row links to the booking; description = timestamp · admin; endContent = action badge.
  * - md+: the same rows as a Table (`hidden md:block`) with tabular timestamps.
- * - No logs: EmptyState with a link to bookings.
- * - Server-paginated (PAGE_SIZE per page via `?page=`): results sit in a <Suspense> keyed by page
+ * - No logs: EmptyState with a link to bookings. No search matches: NoSearchResults.
+ * - Search field (ListSearch, `?q=`) under the hero: guest name, action or admin name, every
+ *   word must match.
+ * - Server-paginated (PAGE_SIZE per page via `?page=`): results sit in a <Suspense> keyed by
+ *   query + page
  *   whose fallback is a RowsSkeleton, so every page change shows the skeleton; ServerPagination
  *   (summary + compact pager on phones, numbered pages from sm) sits under the rows.
  */
@@ -25,6 +28,9 @@ import { StatusBadge } from "@/components/admin/StatusBadge";
 import RowsSkeleton from "@/components/admin/RowsSkeleton";
 import ServerPagination from "@/components/admin/ServerPagination";
 import PageOutOfRange from "@/components/admin/PageOutOfRange";
+import ListSearch from "@/components/admin/ListSearch";
+import NoSearchResults from "@/components/admin/NoSearchResults";
+import { ids, listHref, parseSearch, searchWords, wordFilter } from "@/lib/search";
 import { PAGE_SIZE, pageRange, parsePage } from "@/lib/pagination";
 
 export const metadata: Metadata = { title: "Logs" };
@@ -45,31 +51,48 @@ export default async function LogsPage({
 }) {
   const sp = await searchParams;
   const page = parsePage(sp.page);
+  const q = parseSearch(sp.q);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHero heading="Booking Logs" leadingText="Track and view all booking logs to this application." />
-      <Suspense key={`${page}`} fallback={<RowsSkeleton rows={8} columns={LOG_COLUMNS} />}>
-        <LogsResults page={page} />
+      <ListSearch label="Search logs" placeholder="Search by guest, action or admin" />
+      <Suspense key={`${q}-${page}`} fallback={<RowsSkeleton rows={8} columns={LOG_COLUMNS} />}>
+        <LogsResults q={q} page={page} />
       </Suspense>
     </div>
   );
 }
 
-async function LogsResults({ page }: { page: number }) {
+async function LogsResults({ q, page }: { q: string; page: number }) {
   const [from, to] = pageRange(page);
-  const { data, count } = await supabaseAdmin
+  let query = supabaseAdmin
     .from("booking_logs")
     .select("*, bookings(guest_name), admins(full_name)", { count: "exact" })
-    .order("logged_at", { ascending: false })
-    .range(from, to);
+    .order("logged_at", { ascending: false });
+  for (const word of searchWords(q)) {
+    const [bookings, admins] = await Promise.all([
+      supabaseAdmin.from("bookings").select("id").ilike("guest_name", `%${word}%`),
+      supabaseAdmin.from("admins").select("id").ilike("full_name", `%${word}%`),
+    ]);
+    query = query.or(
+      wordFilter(word, ["action"], [
+        { idColumn: "booking_id", ids: ids(bookings.data) },
+        { idColumn: "admin_id", ids: ids(admins.data) },
+      ]),
+    );
+  }
+  const { data, count } = await query.range(from, to);
 
   const logs = (data ?? []) as BookingLogRow[];
   const total = count ?? 0;
 
   // Past the last page: PostgREST returns an error and no rows for an out-of-range .range().
   if (logs.length === 0 && page > 1) {
-    return <PageOutOfRange href="/admin/logs" noun="logs" />;
+    return <PageOutOfRange href={listHref("/admin/logs", { q })} noun="logs" />;
+  }
+  if (logs.length === 0 && q) {
+    return <NoSearchResults query={q} noun="logs" clearHref="/admin/logs" />;
   }
 
   const rows = logs.map((log) => ({
