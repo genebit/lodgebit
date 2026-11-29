@@ -1,0 +1,77 @@
+import { describe, test } from '@e2e-dev/web';
+import { expect } from 'e2e';
+
+// Read-only checks of the Astryx components in the admin panel. None of these tests
+// submit data: the app talks to a live Supabase project.
+describe('admin components', { session: 'admin' }, () => {
+  test('toggles dark mode from the top bar', async ({ app, screen, browser }) => {
+    await app.open('/admin/dashboard');
+    const html = browser.locator('html');
+    const wasDark = (await html.getAttribute('data-theme')) === 'dark';
+
+    await screen.getByRole('button', { name: wasDark ? 'Switch to light mode' : 'Switch to dark mode' }).tap();
+
+    await expect(html).toHaveAttribute('data-theme', wasDark ? 'light' : 'dark');
+  });
+
+  test('opens the account menu with a sign-out action', async ({ app, screen }) => {
+    await app.open('/admin/dashboard');
+
+    await screen.getByRole('button', { name: 'Account menu' }).tap();
+
+    await expect(screen.getByRole('menuitem', { name: 'Sign Out' })).toBeVisible();
+  });
+
+  test('shows the bulk-action bar after selecting all bookings', async ({ app, screen }) => {
+    await app.open('/admin/bookings');
+
+    await screen.getByRole('checkbox', { name: 'Select all' }).tap();
+
+    await expect(screen.getByText(/\d+ selected/)).toBeVisible();
+    await expect(screen.getByRole('button', { name: 'Clear' })).toBeVisible();
+  });
+
+  test('flags every required field when an empty booking is submitted', async ({ app, screen }) => {
+    await app.open('/admin/bookings/new');
+
+    await screen.getByRole('button', { name: 'Create Booking' }).tap();
+
+    await expect(screen.getByText('Select a unit')).toBeVisible();
+    await expect(screen.getByText('Name must be at least 2 characters')).toBeVisible();
+  });
+
+  test('offers the residence units in the booking unit selector', async ({ app, screen }) => {
+    await app.open('/admin/bookings/new');
+
+    await screen.getByRole('combobox', 'Unit Required').tap();
+
+    await expect(screen.getByRole('option').first()).toBeVisible();
+  });
+});
+
+describe('bookings list', { session: 'admin' }, () => {
+  test('filters bookings by status from the tabs', async ({ app, screen, browser }) => {
+    await app.open('/admin/bookings');
+
+    await screen.getByText('Completed', { exact: true }).first().tap();
+
+    await expect(browser).toHaveURL('/admin/bookings?status=completed');
+  });
+
+  test('shows the first page of results with a total count', async ({ app, screen }) => {
+    await app.open('/admin/bookings');
+
+    await expect(screen.getByText(/^1 to \d+ of \d+ bookings$/)).toBeVisible();
+  });
+});
+
+describe('booking calendar', { session: 'admin' }, () => {
+  test('shows every booking in the month instead of "+N more"', async ({ app, screen, browser }) => {
+    await app.open('/admin/calendar');
+    await screen.getByRole('button', 'Previous month').tap();
+    await screen.getByRole('button', 'Previous month').tap();
+
+    const hidden = await browser.evaluate(() => document.querySelectorAll('.rbc-show-more').length);
+    expect(hidden).toBe(0);
+  });
+});
