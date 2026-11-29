@@ -11,7 +11,8 @@
 // only the current step; the final save validates all of them and opens the first step with
 // an error. A step shows a check mark only once it passed validation (always when editing).
 // Typing a guest name suggests past guests (GuestSuggestions) that fill name, contact and pax
-// in one tap. Used by /admin/bookings/new, /admin/bookings/[id]/edit and /admin/ocr.
+// in one tap. After Create Booking succeeds, BookingCreatedOverlay (a full-screen summary)
+// shows before the detail page; Update Booking goes straight to the detail page. Used by /admin/bookings/new, /admin/bookings/[id]/edit and /admin/ocr.
 // When the parent loads units in the browser (/admin/ocr), `unitsStatus="loading"` swaps the
 // Unit selector for a same-height Skeleton and `"error"` adds an error Banner above it.
 
@@ -30,6 +31,7 @@ import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { useToast } from "@astryxdesign/core/Toast";
 import { CheckInOutInput } from "@/components/admin/CheckInOutInput";
 import AmountInput from "@/components/admin/AmountInput";
+import BookingCreatedOverlay, { type CreatedBookingSummary } from "@/components/admin/BookingCreatedOverlay";
 import { GuestSuggestions } from "@/components/admin/GuestSuggestions";
 import type { GuestSuggestion } from "@/lib/guest-suggestions";
 import { OVERLAP_MESSAGE, bookedNights, overlapsBooked, type BookedRange } from "@/lib/booked-dates";
@@ -110,6 +112,8 @@ export default function BookingForm({
   const [missingFields, setMissingFields] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState(0);
+  // Set once Create Booking succeeds: the summary overlay shows before the detail page.
+  const [created, setCreated] = useState<CreatedBookingSummary | null>(null);
   // Steps that passed validation. Only these get a check mark: jumping ahead must not mark
   // the skipped steps as done. An existing booking starts with every step complete.
   const [completed, setCompleted] = useState<ReadonlySet<number>>(
@@ -124,6 +128,7 @@ export default function BookingForm({
     setValue,
     trigger,
     setError,
+    reset,
     watch,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({
@@ -341,12 +346,50 @@ export default function BookingForm({
     }
 
     const saved = await res.json();
-    showToast({ body: isEditing ? "Booking updated" : "Booking created" });
-    router.push(`/admin/bookings/${saved.id}`);
+    if (isEditing) {
+      showToast({ body: "Booking updated" });
+      router.push(`/admin/bookings/${saved.id}`);
+      router.refresh();
+      return;
+    }
+    // New booking: show the summary first; View booking then opens its detail page.
+    router.prefetch(`/admin/bookings/${saved.id}`);
+    setCreated({
+      id: saved.id,
+      guestName: data.guest_name,
+      unitId: data.unit_id,
+      unitName: units.find((u) => u.id === data.unit_id)?.name ?? null,
+      checkIn: data.check_in,
+      checkOut: data.check_out,
+      pax: data.pax,
+      totalAmount: Number(data.total_amount) || 0,
+      status: data.status,
+    });
+  }
+
+  function viewCreatedBooking() {
+    if (!created) return;
+    router.push(`/admin/bookings/${created.id}`);
     router.refresh();
   }
 
+  /** "New booking" from the summary: a blank form on step 1, scrolled to the top. */
+  function startNewBooking() {
+    reset();
+    setCompleted(new Set());
+    setStep(0);
+    setScanPreview(null);
+    setMissingFields([]);
+    setOcrSource(source);
+    setCreated(null);
+    window.scrollTo({ top: 0 });
+  }
+
   return (
+    <>
+    {created && (
+      <BookingCreatedOverlay booking={created} onViewBooking={viewCreatedBooking} onNewBooking={startNewBooking} />
+    )}
     <form onSubmit={handleFormSubmit} className="flex w-full max-w-[640px] flex-col gap-8" noValidate>
       <Stepper activeStep={step} onStepClick={goTo} label="Booking steps">
         {STEPS.map((s, i) => (
@@ -709,6 +752,7 @@ export default function BookingForm({
         </div>
       </div>
     </form>
+    </>
   );
 }
 

@@ -177,3 +177,57 @@ describe('pax stepper', { session: 'admin' }, () => {
     await app.screenshot('pax-stepper');
   });
 });
+
+describe('booking created summary', { session: 'admin' }, () => {
+  // The create request is answered in the page by a fetch stub, so nothing is written to the
+  // live database. The stub is installed and checked before the form is submitted.
+  test('shows the summary after Create Booking, and New booking starts over', async ({ app, screen, browser }) => {
+    await app.open('/admin/bookings/new');
+    const installed = await browser.evaluate(() => {
+      const w = window as unknown as { __createCalls: number; fetch: typeof fetch };
+      const real = window.fetch.bind(window);
+      w.__createCalls = 0;
+      window.fetch = async (input, init) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        if (url.endsWith('/api/bookings') && init?.method === 'POST') {
+          w.__createCalls += 1;
+          const body = JSON.parse(String(init.body));
+          return new Response(JSON.stringify({ id: '00000000-0000-4000-8000-000000000000', ...body }), {
+            status: 201,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return real(input, init);
+      };
+      return w.__createCalls === 0;
+    });
+    expect(installed).toBe(true);
+
+    await screen.getByRole('combobox', 'Unit Required').tap();
+    await screen.getByRole('option').first().tap();
+    await screen.getByRole('textbox', 'Guest Name Required').fill('Overlay Test Guest');
+    await screen.getByRole('button', { name: 'Next', exact: true }).tap();
+
+    // Six months ahead, clear of real stays: pick two open days two apart.
+    for (let i = 0; i < 6; i++) await screen.getByRole('button', { name: 'Next month' }).tap();
+    const days = browser.locator('[role="grid"] [role="gridcell"] button:not([disabled]):not([aria-disabled="true"])');
+    await days.nth(8).click();
+    await days.nth(10).click();
+    await screen.getByRole('button', { name: 'Next', exact: true }).tap();
+
+    await screen.getByRole('textbox', 'Total Amount').fill('2500');
+    await screen.getByRole('button', { name: 'Create Booking' }).tap();
+
+    const summary = screen.getByRole('dialog', { name: 'Overlay Test Guest' });
+    await expect(summary).toBeVisible();
+    await expect(summary.getByText('Booking created')).toBeVisible();
+    await expect(summary.getByText('₱2,500.00')).toBeVisible();
+    await expect(summary.getByRole('button', { name: 'View booking' })).toBeFocused();
+    await app.screenshot('booking-created');
+
+    await summary.getByRole('button', { name: 'New booking' }).tap();
+    await expect(screen.getByRole('dialog')).toBeHidden();
+    await expect(screen.getByRole('textbox', 'Guest Name Required')).toHaveValue('');
+    expect(await browser.evaluate(() => (window as unknown as { __createCalls: number }).__createCalls)).toBe(1);
+  });
+});
