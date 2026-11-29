@@ -69,44 +69,56 @@
       "mode": "light"
     },
     {
+      "thing": "spacing",
+      "value": "spacious",
+      "source": "dial",
+      "on": "inputs"
+    },
+    {
+      "thing": "spacing",
+      "value": "spacious",
+      "source": "dial",
+      "on": "side-nav-item"
+    },
+    {
+      "thing": "--size-element-md",
+      "value": "44px",
+      "source": "token",
+      "on": "inputs"
+    },
+    {
+      "thing": "--size-element-md",
+      "value": "44px",
+      "source": "token",
+      "on": "side-nav-item"
+    },
+    {
       "thing": "--color-background-surface",
-      "value": "#1B2B33",
+      "value": "#16232A",
       "source": "token",
       "mode": "dark"
     },
     {
       "thing": "--color-background-card",
+      "value": "#1E2F38",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "--color-background-body",
+      "value": "#0F191E",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "--color-background-popover",
       "value": "#22353F",
       "source": "token",
       "mode": "dark"
     },
     {
-      "thing": "spacing",
-      "value": "spacious",
-      "source": "dial",
-      "on": "inputs"
-    },
-    {
-      "thing": "spacing",
-      "value": "spacious",
-      "source": "dial",
-      "on": "side-nav-item"
-    },
-    {
-      "thing": "--size-element-md",
-      "value": "44px",
-      "source": "token",
-      "on": "inputs"
-    },
-    {
-      "thing": "--size-element-md",
-      "value": "44px",
-      "source": "token",
-      "on": "side-nav-item"
-    },
-    {
       "thing": "background-color",
-      "value": "#16232A",
+      "value": "#0F191E",
       "source": "property",
       "on": "app-shell",
       "when": "variant:elevated",
@@ -114,7 +126,7 @@
     },
     {
       "thing": "background-color",
-      "value": "#16232A",
+      "value": "#0F191E",
       "source": "property",
       "on": "app-shell-header",
       "when": "variant:elevated",
@@ -122,11 +134,17 @@
     },
     {
       "thing": "background-color",
-      "value": "#16232A",
+      "value": "#0F191E",
       "source": "property",
       "on": "app-shell-sidenav",
       "when": "variant:elevated",
       "mode": "dark"
+    },
+    {
+      "thing": "--size-element-md",
+      "value": "44px",
+      "source": "token",
+      "on": "input-group"
     }
   ],
   "lifted": [],

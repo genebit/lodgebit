@@ -86,6 +86,14 @@
       inset 0 0 0 1px oklch(1 0 0 / 5%);
   }
 
+  /* The " ∙ Required" marker Astryx appends to a required field's label: red (the theme's
+     error text token, readable in both modes) so required fields stand out. The marker is the
+     label's only <span> because the app uses no "Optional" markers or label icons; revisit
+     this selector if it ever does. In this layer so it beats the Astryx component styles. */
+  .astryx-field-label > span {
+    color: var(--color-text-error);
+  }
+
   .font-display {
     font-family: var(--font-playfair), Georgia, "Times New Roman", serif;
     font-style: italic;
@@ -100,6 +108,12 @@
   /* Lodgebit brand palette. Astryx theme tokens carry Mirage / Deep Sea Green / Wild Sand;
      Blaze Orange is a highlight used sparingly (revenue bars, "today", active phone tab). */
   --brand-mirage: #16232A;
+  /* Mirage shades (hue ~200deg). Dark mode: 900 is the frame and body, the base is the page
+     content panel, 700 the cards, 600 the popovers (the theme tokens carry these values). */
+  --brand-mirage-900: #0F191E;
+  --brand-mirage-700: #1E2F38;
+  --brand-mirage-600: #22353F;
+  --brand-mirage-500: #34505E;
   --brand-deep-sea-green: #075056;
   --brand-wild-sand: #E4EEF0;
   --brand-blaze-orange: #FF5B04;

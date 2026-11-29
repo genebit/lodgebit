@@ -108,17 +108,17 @@ export const lodgebitTheme = {
     "--color-syntax-attribute": "light-dark(#584400, #eec448)",
     "--color-syntax-property": "light-dark(#005348, #90d7c8)",
     "--color-syntax-punctuation": "light-dark(#525252, #b9b9b9)",
-    "--color-syntax-background": "light-dark(#ffffff, #06151d)",
+    "--color-syntax-background": "light-dark(#ffffff, #030e14)",
     "--color-syntax-added": "color-mix(in srgb, var(--color-success-muted) 25%, transparent)",
     "--color-syntax-removed": "color-mix(in srgb, var(--color-error-muted) 25%, transparent)",
     "--color-syntax-diff-header": "transparent",
     "--color-syntax-added-marker": "var(--color-syntax-punctuation)",
     "--color-syntax-removed-marker": "var(--color-syntax-punctuation)",
-    "--color-background-surface": "light-dark(#ffffff, #1B2B33)",
-    "--color-background-body": "light-dark(#E4EEF0, #101a1f)",
-    "--color-background-card": "light-dark(#ffffff, #22353F)",
-    "--color-background-popover": "light-dark(#ffffff, #102027)",
-    "--color-background-muted": "light-dark(#eef1f3, #102027)",
+    "--color-background-surface": "light-dark(#ffffff, #16232A)",
+    "--color-background-body": "light-dark(#E4EEF0, #0F191E)",
+    "--color-background-card": "light-dark(#ffffff, #1E2F38)",
+    "--color-background-popover": "light-dark(#ffffff, #22353F)",
+    "--color-background-muted": "light-dark(#eef1f3, #0f191e)",
     "--color-accent": "light-dark(#075056, #008791)",
     "--color-accent-muted": "light-dark(#CBE3E5, #005158)",
     "--color-neutral": "light-dark(#0000000F, #ffffff1A)",
@@ -158,7 +158,7 @@ export const lodgebitTheme = {
     "--color-warning-muted": "light-dark(#fae19e, #e2b6233D)",
     "--color-border": "light-dark(#00000014, #ffffff1a)",
     "--color-border-emphasized": "light-dark(#cfd6d9, #48545b)",
-    "--color-skeleton": "light-dark(#cfd6d9, #465861)",
+    "--color-skeleton": "light-dark(#cfd6d9, #404f57)",
     "--color-shadow": "light-dark(#0000001A, #0000004D)",
     "--color-tint-hover": "light-dark(#000000, #ffffff)",
     "--color-background-red": "light-dark(#ffc4be, #5b2b28)",
@@ -774,24 +774,31 @@ export const lodgebitTheme = {
         "--size-element-md": "44px"
       }
     },
+    "input-group": {
+      "base": {
+        "--size-element-sm": "32px",
+        "--size-element-lg": "49px",
+        "--size-element-md": "44px"
+      }
+    },
     "app-shell": {
       "variant:elevated": {
         "@dark": {
-          "backgroundColor": "#16232A"
+          "backgroundColor": "#0F191E"
         }
       }
     },
     "app-shell-header": {
       "variant:elevated": {
         "@dark": {
-          "backgroundColor": "#16232A"
+          "backgroundColor": "#0F191E"
         }
       }
     },
     "app-shell-sidenav": {
       "variant:elevated": {
         "@dark": {
-          "backgroundColor": "#16232A"
+          "backgroundColor": "#0F191E"
         }
       }
     }
