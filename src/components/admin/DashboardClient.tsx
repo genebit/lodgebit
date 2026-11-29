@@ -10,6 +10,12 @@
  *   rows open the booking (guest name is the keyboard link).
  * - Revenue chart (always Jan to Dec of the current year) and the booked-dates calendar share
  *   one Card: stacked below lg, side by side with a divider from lg (calendar column 18rem).
+ *   Neither follows the period filter; the calendar always shows every non-cancelled booking.
+ * - "Hide amounts" eye toggle at the end of the period toolbar (the segmented control shrinks
+ *   to make room on phones). Hidden: amounts read "₱ •••••", the revenue delta and sparkline
+ *   are dropped, the yearly chart shows equal dimmed placeholder bars without its amount axis
+ *   or tooltip. The choice is a
+ *   cookie the page reads on the server, so it survives reloads without a flash of amounts.
  * Nothing scrolls horizontally at 390px.
  */
 
@@ -54,7 +60,9 @@ import { Text } from "@astryxdesign/core/Text";
 import { Calendar, CalendarDayButton } from "@/components/ui/calendar";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { cn } from "@/lib/utils";
-import { TrendingUp, TrendingDown, Users, BedDouble, CalendarDays, Wallet } from "lucide-react";
+import { TrendingUp, TrendingDown, Users, BedDouble, CalendarDays, Wallet, Eye, EyeOff } from "lucide-react";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { MASKED_AMOUNT, saveHideFinancials } from "@/lib/hide-financials";
 import type { DashboardBooking } from "@/app/admin/dashboard/page";
 
 type Period = "week" | "month" | "year" | "all";
@@ -63,6 +71,8 @@ interface Props {
   bookings: DashboardBooking[];
   residenceCount: number;
   unitCount: number;
+  /** "Hide amounts" preference read from its cookie on the server. */
+  defaultHideFinancials?: boolean;
 }
 
 const PERIOD_LABELS: Record<Period, string> = {
@@ -152,7 +162,22 @@ function Dot({ color, size = 8 }: { color: string; size?: number }) {
   );
 }
 
-export default function DashboardClient({ bookings, residenceCount, unitCount }: Props) {
+export default function DashboardClient({
+  bookings,
+  residenceCount,
+  unitCount,
+  defaultHideFinancials = false,
+}: Props) {
+  const [hideFinancials, setHideFinancials] = useState(defaultHideFinancials);
+  /** Money as shown: formatted, or masked while amounts are hidden. */
+  const money = (val: number) => (hideFinancials ? MASKED_AMOUNT : formatCurrency(val));
+
+  function toggleHideFinancials() {
+    const next = !hideFinancials;
+    setHideFinancials(next);
+    saveHideFinancials(next);
+  }
+
   const router = useRouter();
   const [period, setPeriod] = useState<Period>("month");
 
@@ -246,9 +271,11 @@ export default function DashboardClient({ bookings, residenceCount, unitCount }:
 
   const recentBookings = useMemo(() => bookings.slice(0, 10), [bookings]);
 
+  // The booked-dates calendar ignores the period filter: it always shows every non-cancelled
+  // booking, so the month being browsed is never empty because of the selected tab.
   const bookedDates = useMemo(
     () =>
-      filtered
+      bookings
         .filter((b) => b.status !== "cancelled")
         .flatMap((b) => {
           try {
@@ -257,7 +284,7 @@ export default function DashboardClient({ bookings, residenceCount, unitCount }:
             return [];
           }
         }),
-    [filtered],
+    [bookings],
   );
 
   const unitColorMap = useMemo(() => {
@@ -267,7 +294,7 @@ export default function DashboardClient({ bookings, residenceCount, unitCount }:
 
   const dateDotMap = useMemo(() => {
     const map = new Map<string, string[]>();
-    filtered
+    bookings
       .filter((b) => b.status !== "cancelled" && b.unit_name)
       .forEach((b) => {
         try {
@@ -282,7 +309,7 @@ export default function DashboardClient({ bookings, residenceCount, unitCount }:
         } catch {}
       });
     return map;
-  }, [filtered, unitColorMap]);
+  }, [bookings, unitColorMap]);
 
   const legendUnits = useMemo(() => {
     const names = [...new Set(bookings.filter((b) => b.unit_name).map((b) => b.unit_name as string))].sort();
@@ -307,13 +334,22 @@ export default function DashboardClient({ bookings, residenceCount, unitCount }:
             className,
             "rounded-md hover:bg-[var(--color-overlay-hover)]",
             modifiers.booked && "font-semibold text-[var(--color-text-accent)]",
+            // Today: solid Blaze Orange with Mirage text (about 5.4:1; white on orange is ~3:1).
+            modifiers.today &&
+              "bg-[var(--brand-blaze-orange)] font-semibold text-[var(--brand-mirage)] hover:bg-[var(--brand-blaze-orange)] hover:brightness-95",
             dots.length > 0 && "relative overflow-visible",
           )}
           {...props}
         >
           {children}
           {dots.length > 0 && (
-            <span className="pointer-events-none absolute inset-x-0 bottom-0.5 flex justify-center gap-0.5">
+            <span
+              className={cn(
+                "pointer-events-none absolute inset-x-0 bottom-0.5 flex justify-center gap-0.5",
+                // On today's orange fill, outline the unit dots so an orange dot stays visible.
+                modifiers.today && "*:ring-1 *:ring-[var(--brand-mirage)]",
+              )}
+            >
               {dots.map((color, i) => (
                 <Dot key={i} color={color} size={5} />
               ))}
@@ -327,12 +363,15 @@ export default function DashboardClient({ bookings, residenceCount, unitCount }:
 
   const hasRevenue = chartData.length > 0 && !chartData.every((d) => d.revenue === 0);
   const yTicks = niceTicks(Math.max(0, ...chartData.map((d) => d.revenue)));
+  // While amounts are hidden the chart gets equal placeholder bars: blurred real bars would
+  // still show which months earned more.
+  const chartDisplayData = hideFinancials ? chartData.map((d) => ({ ...d, revenue: 1 })) : chartData;
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Toolbar: period filter */}
-      <div className="flex">
-        <div className="w-full sm:max-w-sm">
+      {/* Toolbar: period filter, then the "hide amounts" eye toggle at the end of the row. */}
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1 sm:max-w-sm sm:flex-none sm:basis-96">
           <SegmentedControl
             label="Period"
             size="sm"
@@ -345,6 +384,15 @@ export default function DashboardClient({ bookings, residenceCount, unitCount }:
             ))}
           </SegmentedControl>
         </div>
+        <IconButton
+          variant="secondary"
+          label={hideFinancials ? "Show amounts" : "Hide amounts"}
+          tooltip={hideFinancials ? "Show amounts" : "Hide amounts"}
+          icon={hideFinancials ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          onClick={toggleHideFinancials}
+          aria-pressed={hideFinancials}
+          className="shrink-0 sm:ml-auto"
+        />
       </div>
 
       {/* KPI tiles. Phones: one column. md: revenue spans the row, bookings + occupancy share
@@ -368,13 +416,19 @@ export default function DashboardClient({ bookings, residenceCount, unitCount }:
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
             <div className="min-w-0 space-y-2">
               <p className="text-inherit text-3xl font-semibold leading-none tracking-tight tabular-nums sm:text-[2.25rem]">
-                {formatCurrency(kpis.grossRevenue)}
+                {hideFinancials ? <span aria-label="Amount hidden">{MASKED_AMOUNT}</span> : formatCurrency(kpis.grossRevenue)}
               </p>
               <div className="flex min-h-6 items-center text-xs sm:text-sm">
-                <RevenueDelta current={kpis.grossRevenue} previous={previousRevenue} period={period} />
+                {!hideFinancials && (
+                  <RevenueDelta current={kpis.grossRevenue} previous={previousRevenue} period={period} />
+                )}
               </div>
             </div>
-            <RevenueSparkline data={sparkData} label={`Revenue trend, ${PERIOD_LABELS[period].toLowerCase()}`} />
+            {hideFinancials ? (
+              <div className="h-12 w-28 shrink-0 sm:h-14 sm:w-36" aria-hidden />
+            ) : (
+              <RevenueSparkline data={sparkData} label={`Revenue trend, ${PERIOD_LABELS[period].toLowerCase()}`} />
+            )}
           </div>
         </section>
 
@@ -477,9 +531,25 @@ export default function DashboardClient({ bookings, residenceCount, unitCount }:
                   description="Revenue appears here by month as bookings check in."
                 />
               ) : (
-                <div className="h-[220px] sm:h-[260px] lg:h-[300px]">
+                <div className="relative h-[220px] sm:h-[260px] lg:h-[300px]">
+                  {/* Hidden amounts: equal placeholder bars (dimmed and blurred) replace the real
+                      ones, the amount axis and tooltip are dropped, and a label explains why. */}
+                  {hideFinancials && (
+                    <div className="absolute inset-0 z-10 grid place-items-center">
+                      <span className="inline-flex items-center gap-2 rounded-full border border-border bg-[var(--color-background-popover)] px-3 py-1.5">
+                        <EyeOff className="h-4 w-4 text-muted-foreground" aria-hidden />
+                        <Text size="sm" color="secondary">
+                          Amounts hidden
+                        </Text>
+                      </span>
+                    </div>
+                  )}
+                  <div
+                    className={cn("h-full", hideFinancials && "pointer-events-none select-none opacity-40 blur-sm")}
+                    aria-hidden={hideFinancials || undefined}
+                  >
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={chartData} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+                    <BarChart data={chartDisplayData} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
                       <CartesianGrid vertical={false} stroke="var(--color-border)" />
                       <XAxis
                         dataKey="label"
@@ -489,14 +559,16 @@ export default function DashboardClient({ bookings, residenceCount, unitCount }:
                         minTickGap={4}
                       />
                       <YAxis
+                        hide={hideFinancials}
                         tickFormatter={formatAxisCurrency}
                         ticks={yTicks}
-                        domain={[0, yTicks[yTicks.length - 1]]}
+                        domain={hideFinancials ? [0, 1.6] : [0, yTicks[yTicks.length - 1]]}
                         tick={{ fontSize: 11, fill: "var(--color-text-secondary)" }}
                         tickLine={false}
                         axisLine={false}
                         width={48}
                       />
+                      {!hideFinancials && (
                       <Tooltip
                         cursor={{ fill: "var(--color-overlay-hover)" }}
                         formatter={(value) => [formatCurrency(Number(value)), "Revenue"]}
@@ -510,20 +582,22 @@ export default function DashboardClient({ bookings, residenceCount, unitCount }:
                         labelStyle={{ color: "var(--color-text-secondary)" }}
                         itemStyle={{ color: "var(--color-text-primary)" }}
                       />
+                      )}
                       <Bar dataKey="revenue" fill="var(--brand-blaze-orange)" radius={[4, 4, 0, 0]} maxBarSize={44} />
                     </BarChart>
                   </ResponsiveContainer>
+                  </div>
                 </div>
               )}
           </div>
           <div className="flex flex-col gap-3 border-t pt-6 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
-              <KpiLabel label="Bookings This Period" icon={<CalendarDays className="h-4 w-4" />} />
+              <KpiLabel label="Booked Dates" icon={<CalendarDays className="h-4 w-4" />} />
               <div className="mx-auto w-full max-w-xs">
                 <Calendar
                   mode="single"
                   className="bg-transparent p-0 text-[var(--color-text-primary)]"
                   classNames={{
-                    today: "rounded-md ring-2 ring-inset ring-[var(--brand-blaze-orange)]",
+                    today: "rounded-md",
                     outside: "text-[var(--color-text-disabled)] aria-selected:text-[var(--color-text-disabled)]",
                     weekday: "flex-1 select-none text-[0.75rem] font-normal text-[var(--color-text-secondary)]",
                     week: "mt-1 flex w-full",
@@ -587,7 +661,7 @@ export default function DashboardClient({ bookings, residenceCount, unitCount }:
                       <span className="flex flex-col items-end gap-1">
                         {b.total_amount != null && (
                           <Text size="sm" weight="medium" hasTabularNumbers>
-                            {formatCurrency(b.total_amount)}
+                            {money(b.total_amount)}
                           </Text>
                         )}
                         <StatusBadge kind="booking" value={b.status} />
@@ -632,7 +706,7 @@ export default function DashboardClient({ bookings, residenceCount, unitCount }:
                       </TableCell>
                       <TableCell className="text-right">
                         <Text weight="medium" hasTabularNumbers>
-                          {b.total_amount != null ? formatCurrency(b.total_amount) : ""}
+                          {b.total_amount != null ? money(b.total_amount) : ""}
                         </Text>
                       </TableCell>
                       <TableCell>

@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import DashboardClient from "@/components/admin/DashboardClient";
 import PageHero from "@/components/admin/PageHero";
 import { auth } from "@/lib/auth";
+import { HIDE_FINANCIALS_COOKIE } from "@/lib/hide-financials";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -28,6 +30,7 @@ type DashboardBookingRow = Omit<DashboardBooking, "unit_name" | "residence_name"
 export default async function DashboardPage() {
   const supabase = await createClient();
   const session = await auth();
+  const hideFinancials = (await cookies()).get(HIDE_FINANCIALS_COOKIE)?.value === "1";
 
   const [bookingsRes, residencesRes, unitsRes] = await Promise.all([
     supabase
@@ -69,6 +72,7 @@ export default async function DashboardPage() {
           bookings={bookings}
           residenceCount={residencesRes.count ?? 0}
           unitCount={unitsRes.count ?? 0}
+          defaultHideFinancials={hideFinancials}
         />
       </div>
     </>
