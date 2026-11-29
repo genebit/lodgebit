@@ -1,28 +1,35 @@
-"use client";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
 
-import React from "react";
-
-interface PageHeroProps extends React.HTMLAttributes<HTMLElement> {
+interface PageHeroProps {
   heading: string;
   leadingText?: string;
+  /** Primary page action(s), e.g. a "New booking" Button. Wraps under the title on phones. */
+  actions?: React.ReactNode;
+  className?: string;
 }
 
-export default function PageHero({ heading, leadingText, className, ...props }: PageHeroProps) {
+/**
+ * Page header for every admin screen: the page's h1, one line of context, and its
+ * primary action. Responsive: title and action share a row from `sm` up; on phones the
+ * action wraps below the text so the title never truncates.
+ */
+export default function PageHero({ heading, leadingText, actions, className }: PageHeroProps) {
   return (
-    <section
-      className={`p-6 relative overflow-clip rounded-lg border border-white bg-slate-950 text-white shadow-xl ${className || ""}`}
-      {...props}
+    <header
+      className={`flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between pb-2 ${className ?? ""}`}
     >
-      <h1 className="relative z-10 text-2xl font-bold tracking-tight">{heading}</h1>
-      {leadingText && <p className="relative z-10 text-muted-foreground mt-1">{leadingText}</p>}
-      <div className="absolute right-0 bottom-0 origin-bottom-right scale-[0.2] sm:scale-[0.28] md:scale-[0.38] z-0 pointer-events-none">
-        <svg width="688" height="204" viewBox="0 0 688 204" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M116.491 0H461.991L643.491 203H240.491L116.491 0Z" fill="#4B39B0" />
-          <path d="M0 203.5L117.491 0L242.491 203.5H0Z" fill="#1A265A" />
-          <path d="M359.083 75.9999H574.387L687.491 202.502H436.356L359.083 75.9999Z" fill="#4B39B0" />
-          <path d="M286.491 202.814L359.707 76L437.602 202.814H286.491Z" fill="#1A265A" />
-        </svg>
+      <div className="min-w-0 space-y-1">
+        <Heading level={1} textWrap="balance" className="font-display text-[2rem] sm:text-[2.5rem]">
+          {heading}
+        </Heading>
+        {leadingText && (
+          <Text as="p" color="secondary" display="block" textWrap="pretty">
+            {leadingText}
+          </Text>
+        )}
       </div>
-    </section>
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+    </header>
   );
 }
