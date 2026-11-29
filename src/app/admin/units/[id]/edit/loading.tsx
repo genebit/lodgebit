@@ -1,4 +1,4 @@
-// Responsive contract (edit unit route loading): PageHero placeholder with Back, UnitForm's 640px
+// Responsive contract (edit unit route loading): PageHero placeholder with the back link, UnitForm's 640px
 // column, then the Photos section: heading, upload button (full width on phones) and the
 // thumbnail Grid (min 140px tiles, two per row at 390).
 import { Divider } from "@astryxdesign/core/Divider";
@@ -9,7 +9,7 @@ import { FormSkeleton, HeroSkeleton, LoadingRegion, UNIT_FORM_SHAPE } from "@/co
 export default function EditUnitLoading() {
   return (
     <LoadingRegion label="Loading unit">
-      <HeroSkeleton actions={1} />
+      <HeroSkeleton hasBack />
       <FormSkeleton sections={UNIT_FORM_SHAPE} />
       <Divider className="max-w-[640px]" />
       <div className="flex w-full max-w-[640px] flex-col gap-4">

@@ -1,17 +1,14 @@
-// Responsive contract: PageHero ("Edit unit" + unit name, Back action wraps under the title on
-// phones), the 640px UnitForm column, then the Photos section whose thumbnail grid reflows
+// Responsive contract: PageHero ("Units" back link top left, then "Edit unit" + unit name), the 640px UnitForm column, then the Photos section whose thumbnail grid reflows
 // (min 140px per tile) with cover/delete controls always visible on touch.
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import UnitForm from "@/components/admin/UnitForm";
 import UnitImageManager from "@/components/admin/UnitImageManager";
-import { Button } from "@astryxdesign/core/Button";
 import { Divider } from "@astryxdesign/core/Divider";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Section } from "@astryxdesign/core/Section";
 import { Text } from "@astryxdesign/core/Text";
-import { ArrowLeft } from "lucide-react";
 import PageHero from "@/components/admin/PageHero";
 import type { Unit, Residence, UnitImage } from "@/types";
 
@@ -44,9 +41,7 @@ export default async function EditUnitPage({
       <PageHero
         heading="Edit unit"
         leadingText={unit.name}
-        actions={
-          <Button href="/admin/units" variant="ghost" label="Back" icon={<ArrowLeft className="h-4 w-4" />} />
-        }
+        back={{ href: "/admin/units", label: "Units" }}
       />
 
       <UnitForm

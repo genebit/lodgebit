@@ -1,16 +1,13 @@
-// Responsive contract: PageHero ("Edit residence" + name, Back action wraps under the title on
-// phones), then one 640px column: the ResidenceForm sections, then the Cover image, Amenities
+// Responsive contract: PageHero ("Residences" back link top left, then "Edit residence" + name), then one 640px column: the ResidenceForm sections, then the Cover image, Amenities
 // and Inclusions sections. Everything stacks on phones; only widths change at sm+.
 import type { Metadata } from "next";
 import type { Residence, ResidenceAmenity, ResidenceInclusion } from "@/types";
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
-import { Button } from "@astryxdesign/core/Button";
 import { Divider } from "@astryxdesign/core/Divider";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Section } from "@astryxdesign/core/Section";
 import { Text } from "@astryxdesign/core/Text";
-import { ArrowLeft } from "lucide-react";
 import PageHero from "@/components/admin/PageHero";
 import ResidenceForm from "@/components/admin/ResidenceForm";
 import ResidenceCoverUpload from "@/components/admin/ResidenceCoverUpload";
@@ -45,9 +42,7 @@ export default async function EditResidencePage({
       <PageHero
         heading="Edit residence"
         leadingText={residence.name}
-        actions={
-          <Button href="/admin/residences" variant="ghost" label="Back" icon={<ArrowLeft className="h-4 w-4" />} />
-        }
+        back={{ href: "/admin/residences", label: "Residences" }}
       />
 
       <ResidenceForm

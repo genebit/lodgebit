@@ -12,12 +12,14 @@ import {
   LayoutDashboard,
   LogOut,
   Moon,
+  Plus,
   ScanText,
   Sun,
 } from "lucide-react";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { SideNav, SideNavItem, SideNavSection } from "@astryxdesign/core/SideNav";
 import { TopNav, TopNavHeading } from "@astryxdesign/core/TopNav";
+import { Button } from "@astryxdesign/core/Button";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { Avatar } from "@astryxdesign/core/Avatar";
@@ -32,7 +34,7 @@ const MAIN_NAV: NavItem[] = [
   { label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
   { label: "Calendar", href: "/admin/calendar", icon: CalendarDays },
   { label: "Bookings", href: "/admin/bookings", icon: ClipboardList },
-  { label: "OCR Scan", href: "/admin/ocr", icon: ScanText },
+  { label: "Scan Contracts", href: "/admin/ocr", icon: ScanText },
 ];
 
 const MANAGE_NAV: NavItem[] = [
@@ -105,6 +107,26 @@ function AccountMenu({ user }: { user: AdminShellProps["user"] }) {
   );
 }
 
+/** Signed-in admin at the top of the side nav: avatar, name and email (one line each, truncated). */
+function ProfileCard({ user }: { user: AdminShellProps["user"] }) {
+  const displayName = user.name ?? user.email ?? "Admin";
+  return (
+    <div className="flex min-w-0 items-center gap-3 rounded-lg border border-border bg-card p-3">
+      <Avatar name={displayName} size="md" tooltip={false} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Text weight="semibold" display="block" maxLines={1}>
+          {displayName}
+        </Text>
+        {user.email && user.email !== displayName && (
+          <Text type="supporting" color="secondary" display="block" maxLines={1}>
+            {user.email}
+          </Text>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** Phone-only bottom tab bar: the same six destinations as the side nav, in thumb reach. */
 function MobileTabBar({ pathname }: { pathname: string }) {
   return (
@@ -156,7 +178,8 @@ interface AdminShellProps {
  * Admin frame. The frame (AppShell background, top nav, side nav) follows the color mode:
  * Wild Sand in light, Mirage in dark (theme part styles on app-shell*, dark only).
  * Responsive contract:
- *   >= md (768): TopNav (brand, theme, account) + SideNav (Main / Manage) + content
+ *   >= md (768): TopNav (brand, theme, account) + SideNav (profile card, full-width primary
+ *                "New Booking" button, then Main / Manage) + content
  *   <  md:       TopNav with menu toggle (SideNav content in a MobileNav drawer)
  *                + bottom tab bar for the six destinations; content reserves its height.
  */
@@ -202,7 +225,23 @@ export default function AdminShell({ user, defaultIsMobile, children }: AdminShe
         />
       }
       sideNav={
-        <SideNav>
+        <SideNav
+          topContent={
+            // The side nav pads its top by --spacing-2; pull the profile card up by the same
+            // amount so its top edge lines up with the content panel's top edge (desktop only; in
+            // the phone drawer the card keeps its padding under the drawer header).
+            <div className="flex flex-col gap-3 md:-mt-[var(--spacing-2)]">
+              <ProfileCard user={user} />
+              <Button
+                variant="primary"
+                label="New Booking"
+                href="/admin/bookings/new"
+                icon={<Plus className="h-4 w-4" />}
+                className="w-full"
+              />
+            </div>
+          }
+        >
           {navSection("Main", MAIN_NAV)}
           {navSection("Manage", MANAGE_NAV)}
         </SideNav>

@@ -1,4 +1,4 @@
-// Responsive contract (edit residence route loading): PageHero placeholder with Back,
+// Responsive contract (edit residence route loading): PageHero placeholder with the back link,
 // ResidenceForm's 640px column, then the Cover image (16:9, full width on phones, 384px from sm),
 // Amenities (input row + tokens) and Inclusions (input row + rows) sections.
 import { Divider } from "@astryxdesign/core/Divider";
@@ -28,7 +28,7 @@ function AddRow({ index }: { index: number }) {
 export default function EditResidenceLoading() {
   return (
     <LoadingRegion label="Loading residence">
-      <HeroSkeleton actions={1} />
+      <HeroSkeleton hasBack />
       <FormSkeleton sections={RESIDENCE_FORM_SHAPE} />
       <Divider className="max-w-[640px]" />
       <div className="flex w-full max-w-[640px] flex-col gap-8">

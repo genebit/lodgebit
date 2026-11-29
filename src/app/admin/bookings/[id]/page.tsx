@@ -1,6 +1,6 @@
 // Responsive contract (390 and 1280, no horizontal scroll at 390): one column capped at
-// 768px. PageHero carries the guest name with Back + Edit (actions wrap under the title on
-// phones). The record panel is a Card with a MetadataList that auto-fills 280px tracks: one
+// 768px. PageHero: a "Bookings" back link top left, the guest name, and Edit (wraps under
+// the title on phones). The record panel is a Card with a MetadataList that auto-fills 280px tracks: one
 // column on phones, two on md+. Guest IDs and Facebook panels follow as Cards.
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
@@ -9,7 +9,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Text } from "@astryxdesign/core/Text";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
-import { Pencil, ArrowLeft } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { format } from "date-fns";
 import PageHero from "@/components/admin/PageHero";
 import { StatusBadge } from "@/components/admin/StatusBadge";
@@ -69,23 +69,16 @@ export default async function BookingDetailPage({
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <PageHero
+        back={{ href: "/admin/bookings", label: "Bookings" }}
         heading={booking.guest_name}
         leadingText="Booking details"
         actions={
-          <>
-            <Button
-              href="/admin/bookings"
-              variant="secondary"
-              label="Back"
-              icon={<ArrowLeft className="h-4 w-4" />}
-            />
-            <Button
-              href={`/admin/bookings/${id}/edit`}
-              variant="primary"
-              label="Edit"
-              icon={<Pencil className="h-4 w-4" />}
-            />
-          </>
+          <Button
+            href={`/admin/bookings/${id}/edit`}
+            variant="primary"
+            label="Edit"
+            icon={<Pencil className="h-4 w-4" />}
+          />
         }
       />
 

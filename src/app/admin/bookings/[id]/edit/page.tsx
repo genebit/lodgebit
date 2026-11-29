@@ -1,11 +1,9 @@
-// Responsive contract: PageHero with Back as its action (wraps under the title on phones),
-// then the BookingForm 640px column (see BookingForm).
+// Responsive contract: PageHero with a "Booking details" back link top left (above the
+// heading at every width), then the BookingForm 640px column (see BookingForm).
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import BookingForm from "@/components/admin/BookingForm";
-import { Button } from "@astryxdesign/core/Button";
-import { ArrowLeft } from "lucide-react";
 import PageHero from "@/components/admin/PageHero";
 import type { Booking, Unit } from "@/types";
 
@@ -34,14 +32,7 @@ export default async function EditBookingPage({
       <PageHero
         heading="Edit booking"
         leadingText={booking.guest_name}
-        actions={
-          <Button
-            href={`/admin/bookings/${id}`}
-            variant="secondary"
-            label="Back"
-            icon={<ArrowLeft className="h-4 w-4" />}
-          />
-        }
+        back={{ href: `/admin/bookings/${id}`, label: "Booking details" }}
       />
       <BookingForm
         units={units as Unit[]}

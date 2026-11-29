@@ -1,5 +1,5 @@
 // Responsive contract (booking detail route loading): one column capped at 768px like the page.
-// PageHero placeholder with Back + Edit, the record Card (metadata pairs one column on phones,
+// PageHero placeholder with the back link and Edit, the record Card (metadata pairs one column on phones,
 // two from md), then the Guest IDs and Facebook panel Cards.
 import { Card } from "@astryxdesign/core/Card";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
@@ -17,7 +17,7 @@ function PanelHeader({ index }: { index: number }) {
 export default function BookingDetailLoading() {
   return (
     <LoadingRegion label="Loading booking" className="flex max-w-3xl flex-col gap-6">
-      <HeroSkeleton actions={2} />
+      <HeroSkeleton hasBack actions={1} />
 
       <Card>
         <div className="grid grid-cols-1 gap-x-6 gap-y-5 md:grid-cols-2">
