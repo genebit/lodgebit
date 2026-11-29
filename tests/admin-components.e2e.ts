@@ -31,10 +31,10 @@ describe('admin components', { session: 'admin' }, () => {
     await expect(screen.getByRole('button', { name: 'Clear' })).toBeVisible();
   });
 
-  test('flags every required field when an empty booking is submitted', async ({ app, screen }) => {
+  test('flags the guest step fields when Next is tapped on an empty booking', async ({ app, screen }) => {
     await app.open('/admin/bookings/new');
 
-    await screen.getByRole('button', { name: 'Create Booking' }).tap();
+    await screen.getByRole('button', { name: 'Next', exact: true }).tap();
 
     await expect(screen.getByText('Select a unit')).toBeVisible();
     await expect(screen.getByText('Name must be at least 2 characters')).toBeVisible();
@@ -73,5 +73,57 @@ describe('booking calendar', { session: 'admin' }, () => {
 
     const hidden = await browser.evaluate(() => document.querySelectorAll('.rbc-show-more').length);
     expect(hidden).toBe(0);
+  });
+});
+
+describe('dashboard booked-dates calendar', { session: 'admin' }, () => {
+  test('shows the same booked days whatever period tab is selected', async ({ app, screen, browser }) => {
+    await app.open('/admin/dashboard');
+    const countBooked = () =>
+      browser.evaluate(
+        () => [...document.querySelectorAll('td')].filter((td) => td.className.includes('accent-muted')).length,
+      );
+
+    await screen.getByRole('radio', { name: 'All time' }).tap();
+    const allTime = await countBooked();
+    for (const tab of ['Week', 'Month', 'Year']) {
+      await screen.getByRole('radio', { name: tab }).tap();
+      expect(await countBooked()).toBe(allTime);
+    }
+  });
+});
+
+describe('units grid', { session: 'admin' }, () => {
+  test('shows units as cards and selects them for bulk availability', async ({ app, screen }) => {
+    await app.open('/admin/units');
+
+    await expect(screen.getByRole('link', { name: /^Edit / }).first()).toBeVisible();
+    await screen.getByRole('checkbox', { name: 'Select all' }).tap();
+
+    await expect(screen.getByText(/\d+ selected/)).toBeVisible();
+    await expect(screen.getByRole('button', { name: 'Mark Available' })).toBeVisible();
+  });
+});
+
+describe('dashboard hide amounts', { session: 'admin' }, () => {
+  test('masks every amount and remembers the choice across a reload', async ({ app, screen }) => {
+    await app.open('/admin/dashboard');
+    const revenue = screen.getByRole('region', { name: 'Gross revenue' });
+
+    if (await screen.getByRole('button', { name: 'Show amounts' }).isVisible()) {
+      await screen.getByRole('button', { name: 'Show amounts' }).tap();
+    }
+    await expect(revenue).not.toContainText('•••');
+
+    await screen.getByRole('button', { name: 'Hide amounts' }).tap();
+    await expect(revenue).toContainText('₱ •••••');
+    await expect(screen.getByText('Amounts hidden')).toBeVisible();
+
+    await app.open('/admin/dashboard');
+    await expect(screen.getByRole('region', { name: 'Gross revenue' })).toContainText('₱ •••••');
+
+    // Leave the preference as it was found (shown) for other tests and the developer.
+    await screen.getByRole('button', { name: 'Show amounts' }).tap();
+    await expect(screen.getByRole('region', { name: 'Gross revenue' })).not.toContainText('•••');
   });
 });
