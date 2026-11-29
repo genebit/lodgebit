@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { z } from "zod";
+import { findOverlappingBooking, overlapError } from "@/lib/booking-overlap";
 
 const bookingSchema = z.object({
   unit_id: z.string().uuid(),
@@ -54,6 +55,17 @@ export async function POST(req: NextRequest) {
 
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+    }
+
+    // No double-booking: another live stay of this unit may not share a night.
+    if (parsed.data.status !== "cancelled") {
+      const overlap = await findOverlappingBooking({
+        unitId: parsed.data.unit_id,
+        checkIn: parsed.data.check_in,
+        checkOut: parsed.data.check_out,
+      });
+      if (overlap.error) return NextResponse.json({ error: overlap.error }, { status: 500 });
+      if (overlap.data) return NextResponse.json(overlapError(overlap.data), { status: 409 });
     }
 
     const { data: booking, error } = await supabaseAdmin

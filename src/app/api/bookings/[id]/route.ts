@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { z } from "zod";
+import { findOverlappingBooking, overlapError } from "@/lib/booking-overlap";
 
 const updateSchema = z.object({
   unit_id: z.string().uuid().optional(),
@@ -55,6 +56,33 @@ export async function PATCH(
       .select()
       .eq("id", id)
       .single();
+
+    // No double-booking. Checked only when this edit could create one (the unit or the dates
+    // change, or a cancelled stay is revived), so editing other fields of a booking that
+    // already overlaps (older data) still works.
+    if (before) {
+      const next = {
+        unit_id: parsed.data.unit_id ?? before.unit_id,
+        check_in: (parsed.data.check_in ?? before.check_in).slice(0, 10),
+        check_out: (parsed.data.check_out ?? before.check_out).slice(0, 10),
+        status: parsed.data.status ?? before.status,
+      };
+      const changesStay =
+        next.unit_id !== before.unit_id ||
+        next.check_in !== String(before.check_in).slice(0, 10) ||
+        next.check_out !== String(before.check_out).slice(0, 10) ||
+        (before.status === "cancelled" && next.status !== "cancelled");
+      if (changesStay && next.status !== "cancelled") {
+        const overlap = await findOverlappingBooking({
+          unitId: next.unit_id,
+          checkIn: next.check_in,
+          checkOut: next.check_out,
+          excludeId: id,
+        });
+        if (overlap.error) return NextResponse.json({ error: overlap.error }, { status: 500 });
+        if (overlap.data) return NextResponse.json(overlapError(overlap.data), { status: 409 });
+      }
+    }
 
     const { data: booking, error } = await supabaseAdmin
       .from("bookings")
