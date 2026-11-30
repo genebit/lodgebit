@@ -9,6 +9,7 @@
  */
 
 import Image from "next/image";
+import { BrandLogo } from "@/components/BrandLogo";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
@@ -109,7 +110,9 @@ export default function LoginPage() {
       <div className="flex flex-col justify-center px-5 py-10 sm:px-8">
         <div className="mx-auto flex w-full max-w-[400px] flex-col gap-8">
           <div className="flex flex-col gap-4">
-            <Image src="/images/logo/logo.svg" alt="Lodgebit" width={130} height={40} className="h-10 w-auto self-start" />
+            <span role="img" aria-label="Lodgebit" className="self-start">
+              <BrandLogo size={36} />
+            </span>
             <div className="flex flex-col gap-1">
               <Heading level={1} className="font-display text-[2rem] sm:text-[2.25rem]">Sign in to the admin panel</Heading>
               <Text as="p" display="block" color="secondary">

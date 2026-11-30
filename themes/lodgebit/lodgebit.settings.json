@@ -19,11 +19,6 @@
       "source": "dial"
     },
     {
-      "thing": "accent",
-      "value": "#075056",
-      "source": "dial"
-    },
-    {
       "thing": "neutral",
       "value": "#16232A",
       "source": "dial"
@@ -33,34 +28,6 @@
       "value": "#008791",
       "source": "token",
       "mode": "dark"
-    },
-    {
-      "thing": "--color-background-body",
-      "value": "#E4EEF0",
-      "source": "token",
-      "mode": "light"
-    },
-    {
-      "thing": "--color-text-primary",
-      "value": "#16232A",
-      "source": "token",
-      "mode": "light"
-    },
-    {
-      "thing": "--color-text-primary",
-      "value": "#E4EEF0",
-      "source": "token",
-      "mode": "dark"
-    },
-    {
-      "thing": "--font-family-body",
-      "value": "var(--font-gabarito, -apple-system), -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
-      "source": "token"
-    },
-    {
-      "thing": "--font-family-heading",
-      "value": "var(--font-gabarito, -apple-system), -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
-      "source": "token"
     },
     {
       "thing": "--color-accent-muted",
@@ -91,12 +58,6 @@
       "value": "44px",
       "source": "token",
       "on": "side-nav-item"
-    },
-    {
-      "thing": "--color-background-surface",
-      "value": "#16232A",
-      "source": "token",
-      "mode": "dark"
     },
     {
       "thing": "--color-background-card",
@@ -145,8 +106,59 @@
       "value": "44px",
       "source": "token",
       "on": "input-group"
+    },
+    {
+      "thing": "--font-family-body",
+      "value": "var(--font-figtree, -apple-system), -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+      "source": "token"
+    },
+    {
+      "thing": "headings",
+      "value": "bold",
+      "source": "dial",
+      "axis": "weight"
+    },
+    {
+      "thing": "headings",
+      "value": "tight",
+      "source": "dial",
+      "axis": "tracking"
+    },
+    {
+      "thing": "--font-family-heading",
+      "value": "var(--font-display, -apple-system), var(--font-figtree, -apple-system), -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+      "source": "token"
+    },
+    {
+      "thing": "accent",
+      "value": "#0B4D52",
+      "source": "dial"
+    },
+    {
+      "thing": "--color-text-primary",
+      "value": "#0F2A2E",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-background-body",
+      "value": "#E4EDF0",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-background-surface",
+      "value": "#172429",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "--color-text-primary",
+      "value": "#E6EEF0",
+      "source": "token",
+      "mode": "dark"
     }
   ],
   "lifted": [],
-  "palette": "f8c827a2a91ee4445ec5f08c65f938e6e5a85f1e748761d47ec97c7c1af66cb1"
+  "palette": "26aef49db03bb522b32e3f391c3917124a731cd32dc94380a0b125001ead9c2b"
 }

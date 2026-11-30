@@ -110,22 +110,22 @@
     --_scaled-font-size-5xl: calc(2.8125rem * var(--_dynamic-type-large-title, 1));
     --font-size-5xl: var(--_scaled-font-size-5xl);
     --text-heading-1-size: var(--font-size-2xl);
-    --text-heading-1-weight: var(--font-weight-semibold);
+    --text-heading-1-weight: 700;
     --text-heading-1-leading: 1.3846;
     --text-heading-2-size: var(--font-size-xl);
-    --text-heading-2-weight: var(--font-weight-semibold);
+    --text-heading-2-weight: 700;
     --text-heading-2-leading: 1.4545;
     --text-heading-3-size: var(--font-size-lg);
-    --text-heading-3-weight: var(--font-weight-bold);
+    --text-heading-3-weight: 700;
     --text-heading-3-leading: 1.5556;
     --text-heading-4-size: var(--font-size-base);
-    --text-heading-4-weight: var(--font-weight-bold);
+    --text-heading-4-weight: 700;
     --text-heading-4-leading: 1.6;
     --text-heading-5-size: var(--font-size-sm);
-    --text-heading-5-weight: var(--font-weight-semibold);
+    --text-heading-5-weight: 700;
     --text-heading-5-leading: 1.5385;
     --text-heading-6-size: var(--font-size-xs);
-    --text-heading-6-weight: var(--font-weight-semibold);
+    --text-heading-6-weight: 700;
     --text-heading-6-leading: 1.6;
     --text-body-size: var(--font-size-base);
     --text-body-weight: var(--font-weight-normal);
@@ -143,13 +143,13 @@
     --text-supporting-weight: var(--font-weight-normal);
     --text-supporting-leading: 1.5385;
     --text-display-1-size: var(--font-size-5xl);
-    --text-display-1-weight: var(--font-weight-normal);
+    --text-display-1-weight: 700;
     --text-display-1-leading: 1.2444;
     --text-display-2-size: var(--font-size-4xl);
-    --text-display-2-weight: var(--font-weight-normal);
+    --text-display-2-weight: 700;
     --text-display-2-leading: 1.2973;
     --text-display-3-size: var(--font-size-3xl);
-    --text-display-3-weight: var(--font-weight-normal);
+    --text-display-3-weight: 700;
     --text-display-3-leading: 1.4194;
     --duration-fast-min: 95ms;
     --duration-fast: 125ms;
@@ -170,8 +170,8 @@
     --_astryx-pre-tempo-duration-slow: 700ms;
     --_astryx-pre-tempo-duration-slow-max: 935ms;
     --_astryx-motion-tempo: 1;
-    --font-family-body: var(--font-gabarito, -apple-system), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    --font-family-heading: var(--font-gabarito, -apple-system), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-family-body: var(--font-figtree, -apple-system), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-family-heading: var(--font-display, -apple-system), var(--font-figtree, -apple-system), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     --font-family-code: ui-monospace, "SF Mono", Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     --color-syntax-keyword: light-dark(#6b187c, #efa8ff);
     --color-syntax-string: light-dark(#0b5615, #a4d6a3);
@@ -186,27 +186,27 @@
     --color-syntax-attribute: light-dark(#584400, #eec448);
     --color-syntax-property: light-dark(#005348, #90d7c8);
     --color-syntax-punctuation: light-dark(#525252, #b9b9b9);
-    --color-syntax-background: light-dark(#ffffff, #030e14);
+    --color-syntax-background: light-dark(#ffffff, #040f14);
     --color-syntax-added: color-mix(in srgb, var(--color-success-muted) 25%, transparent);
     --color-syntax-removed: color-mix(in srgb, var(--color-error-muted) 25%, transparent);
     --color-syntax-diff-header: transparent;
     --color-syntax-added-marker: var(--color-syntax-punctuation);
     --color-syntax-removed-marker: var(--color-syntax-punctuation);
-    --color-background-surface: light-dark(#ffffff, #16232A);
-    --color-background-body: light-dark(#E4EEF0, #0F191E);
+    --color-background-surface: light-dark(#ffffff, #172429);
+    --color-background-body: light-dark(#E4EDF0, #0F191E);
     --color-background-card: light-dark(#ffffff, #1E2F38);
     --color-background-popover: light-dark(#ffffff, #22353F);
     --color-background-muted: light-dark(#eef1f3, #0f191e);
-    --color-accent: light-dark(#075056, #008791);
-    --color-accent-muted: light-dark(#CBE3E5, #005158);
+    --color-accent: light-dark(#0b4d52, #008791);
+    --color-accent-muted: light-dark(#CBE3E5, #005157);
     --color-neutral: light-dark(#0000000F, #ffffff1A);
     --color-overlay: light-dark(#00000080, #000000CC);
     --color-overlay-hover: light-dark(#0000000d, #ffffff0d);
     --color-overlay-pressed: light-dark(#0000001a, #ffffff1a);
-    --color-text-primary: light-dark(#16232A, #E4EEF0);
+    --color-text-primary: light-dark(#0F2A2E, #E6EEF0);
     --color-text-secondary: light-dark(#39474f, #93a0a7);
     --color-text-disabled: light-dark(#84939c, #48545b);
-    --color-text-accent: light-dark(#075056, #72c9d2);
+    --color-text-accent: light-dark(#0b4d52, #73c9d1);
     --color-on-dark: light-dark(#ffffff, #ffffff);
     --color-on-light: light-dark(#0a1114, #0b1114);
     --color-on-accent: light-dark(#ffffff, #000000);
@@ -224,7 +224,7 @@
     --color-on-success-muted: light-dark(#00490b, #90ca90);
     --color-on-warning-muted: light-dark(#4b3900, #eec448);
     --color-on-error-muted: light-dark(#76000c, #ffaea7);
-    --color-icon-accent: light-dark(#075056, #72c9d2);
+    --color-icon-accent: light-dark(#0b4d52, #73c9d1);
     --color-icon-primary: light-dark(#000000, #ffffff);
     --color-icon-secondary: light-dark(#5e6d76, #93a0a7);
     --color-icon-disabled: light-dark(#84939c, #48545b);
@@ -236,7 +236,7 @@
     --color-warning-muted: light-dark(#fae19e, #e2b6233D);
     --color-border: light-dark(#00000014, #ffffff1a);
     --color-border-emphasized: light-dark(#cfd6d9, #48545b);
-    --color-skeleton: light-dark(#cfd6d9, #404f57);
+    --color-skeleton: light-dark(#cfd6d9, #425056);
     --color-shadow: light-dark(#0000001A, #0000004D);
     --color-tint-hover: light-dark(#000000, #ffffff);
     --color-background-red: light-dark(#ffc4be, #5b2b28);
@@ -387,6 +387,10 @@
     font-family: var(--font-family-heading);
     font-size: var(--text-display-3-size);
     line-height: var(--text-display-3-leading);
+  }
+
+  .astryx-heading {
+    letter-spacing: -0.02em;
   }
 
   .astryx-text[data-type="body"] {
@@ -1058,22 +1062,22 @@
     --_scaled-font-size-5xl: calc(2.625rem * var(--_dynamic-type-large-title, 1));
     --font-size-5xl: var(--_scaled-font-size-5xl);
     --text-heading-1-size: var(--font-size-2xl);
-    --text-heading-1-weight: var(--font-weight-semibold);
+    --text-heading-1-weight: 700;
     --text-heading-1-leading: 1.3846;
     --text-heading-2-size: var(--font-size-xl);
-    --text-heading-2-weight: var(--font-weight-semibold);
+    --text-heading-2-weight: 700;
     --text-heading-2-leading: 1.4545;
     --text-heading-3-size: var(--font-size-lg);
-    --text-heading-3-weight: var(--font-weight-bold);
+    --text-heading-3-weight: 700;
     --text-heading-3-leading: 1.4737;
     --text-heading-4-size: var(--font-size-base);
-    --text-heading-4-weight: var(--font-weight-bold);
+    --text-heading-4-weight: 700;
     --text-heading-4-leading: 1.5;
     --text-heading-5-size: var(--font-size-sm);
-    --text-heading-5-weight: var(--font-weight-semibold);
+    --text-heading-5-weight: 700;
     --text-heading-5-leading: 1.4286;
     --text-heading-6-size: var(--font-size-xs);
-    --text-heading-6-weight: var(--font-weight-semibold);
+    --text-heading-6-weight: 700;
     --text-heading-6-leading: 1.6667;
     --text-body-size: var(--font-size-base);
     --text-body-weight: var(--font-weight-normal);
@@ -1109,8 +1113,17 @@
 @media (width < 1024px) and (pointer: coarse) {
   @scope ([data-astryx-theme="lodgebit"]) to ([data-astryx-theme]) {
     :scope {
-    --font-family-body: var(--font-gabarito, -apple-system), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    --font-family-heading: var(--font-gabarito, -apple-system), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-family-body: var(--font-figtree, -apple-system), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-family-heading: var(--font-display, -apple-system), var(--font-figtree, -apple-system), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --text-heading-1-weight: 700;
+    --text-heading-2-weight: 700;
+    --text-heading-3-weight: 700;
+    --text-heading-4-weight: 700;
+    --text-heading-5-weight: 700;
+    --text-heading-6-weight: 700;
+    --text-display-1-weight: 700;
+    --text-display-2-weight: 700;
+    --text-display-3-weight: 700;
   }
   }
 }

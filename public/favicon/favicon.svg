@@ -1,0 +1,7 @@
+<!-- Ring: a 72% arc of the circle, as absolute dash lengths (circumference 21.36) so rasterisers that ignore pathLength draw it too. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <style>.t{fill:#0B4D52}.h{stroke:#fff}@media (prefers-color-scheme:dark){.t{fill:#E4EDF0}.h{stroke:#0B4D52}}</style>
+  <rect class="t" width="32" height="32" rx="7"/>
+  <path class="h" d="M8.5 25 V14.5 L16 7.5 L23.5 14.5 V25" stroke-width="3"/>
+  <circle cx="16" cy="17.5" r="3.4" stroke="#FF5F00" stroke-width="2.2" stroke-dasharray="15.38 5.98" transform="rotate(-90 16 17.5)"/>
+</svg>

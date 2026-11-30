@@ -1,19 +1,22 @@
 import type { Metadata, Viewport } from "next";
 import "./layers.css"; // must be first: declares the cascade-layer order for Tailwind + Astryx
 import "./globals.css";
-import { Bricolage_Grotesque, Gabarito } from "next/font/google";
+import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import Providers from "@/providers";
 import PaceLoader from "@/components/PaceLoader";
+import { Preloader } from "@/components/Preloader";
 
-// Base font for all UI text (wired into the Astryx theme's --font-family-* tokens).
-const gabarito = Gabarito({
-  variable: "--font-gabarito",
+// Base font for all UI text and the wordmark (wired into the Astryx theme's
+// --font-family-body token). Variable, so 500/600/700/800 all come from one file.
+const figtree = Figtree({
+  variable: "--font-figtree",
   subsets: ["latin"],
   display: "swap",
 });
 
-// Display font: Bricolage Grotesque, only for big main headings (`.font-display`). Variable
-// (weight and optical size), so large headings get its display-size letterforms.
+// Heading font: Bricolage Grotesque, for page titles (`.font-display`, 800) and every Astryx
+// Heading (the theme's --font-family-heading, 700). Variable (weight and optical size), so
+// large headings get its display-size letterforms.
 const bricolage = Bricolage_Grotesque({
   variable: "--font-display",
   subsets: ["latin"],
@@ -33,21 +36,25 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
     title: "Lodgebit",
   },
+  // Brand kit icons (src/assets/icons, exported by scripts/generate-brand-icons.mjs). The SVG
+  // favicon follows the browser's colour scheme; the PNGs and .ico are the light version.
   icons: {
     icon: [
-      { url: "/favicon/favicon-16x16.png", sizes: "16x16", type: "image/png" },
+      { url: "/favicon/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon/favicon-48x48.png", sizes: "48x48", type: "image/png" },
       { url: "/favicon/favicon-32x32.png", sizes: "32x32", type: "image/png" },
-      { url: "/favicon/favicon.ico" },
+      { url: "/favicon/favicon-16x16.png", sizes: "16x16", type: "image/png" },
+      { url: "/favicon/favicon.ico", sizes: "any" },
     ],
-    apple: "/favicon/apple-touch-icon.png",
+    apple: { url: "/icons/apple-touch-icon.png", sizes: "180x180" },
   },
 };
 
 export const viewport: Viewport = {
-  // Brand palette: Mirage (light UI chrome follows the page; dark chrome uses Mirage).
+  // Brand kit: mist behind light chrome, the dark background behind dark chrome.
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#E4EEF0" },
-    { media: "(prefers-color-scheme: dark)", color: "#16232A" },
+    { media: "(prefers-color-scheme: light)", color: "#E4EDF0" },
+    { media: "(prefers-color-scheme: dark)", color: "#172429" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -64,32 +71,29 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${gabarito.variable} ${bricolage.variable} scroll-smooth`}>
+    <html lang="en" suppressHydrationWarning className={`${figtree.variable} ${bricolage.variable} scroll-smooth`}>
       <head>
-        <link rel="apple-touch-icon" href="/favicon/apple-touch-icon.png" />
         {/* Apply theme synchronously before first paint — prevents flash */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){var t=localStorage.getItem('theme')||'dark';var d=document.documentElement;if(t==='dark')d.classList.add('dark');d.setAttribute('data-theme',t);})();`,
+            // Also applies the admin's cached text size and frame color (src/lib/preferences.ts,
+            // PreferencesProvider) on /admin, so they are right on the first paint too.
+            __html: `(function(){var d=document.documentElement;var t=localStorage.getItem('theme')||'dark';if(t==='system')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';if(t==='dark')d.classList.add('dark');d.setAttribute('data-theme',t);if(location.pathname.indexOf('/admin')!==0)return;try{var p=JSON.parse(localStorage.getItem('lodgebit-prefs')||'{}');if(p.textSize)d.setAttribute('data-text-size',p.textSize);if(p.pageBackground)d.setAttribute('data-page-bg',p.pageBackground);}catch(e){}})();`,
           }}
         />
       </head>
       <body className="font-sans antialiased" suppressHydrationWarning>
-        {/* Preloader overlay — hides theme/render flash on load */}
-        <div
-          id="page-preloader"
-          suppressHydrationWarning
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 99999,
-            backgroundColor: "#16232A",
-            transition: "opacity 0.25s ease",
-          }}
-        />
+        {/* Initial-load preloader: the Lodgebit mark full screen over the app background, so
+            the first render never flashes. Plain HTML plus an inline script, so it works before
+            React hydrates: outside /admin it is pinned light (the guest site is always light);
+            on window load it fades out (200ms) and is then set to display:none. It stays in the
+            DOM: React rendered it, and removing it behind React's back breaks later updates. */}
+        <div id="page-preloader" className="lb-overlay" style={{ zIndex: 99999 }} suppressHydrationWarning>
+          <Preloader />
+        </div>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){function hide(){var el=document.getElementById('page-preloader');if(!el)return;el.style.opacity='0';el.style.pointerEvents='none';}if(document.readyState==='complete'){requestAnimationFrame(function(){requestAnimationFrame(hide);});}else{window.addEventListener('load',function(){requestAnimationFrame(function(){requestAnimationFrame(hide);});});}})();`,
+            __html: `(function(){var el=document.getElementById('page-preloader');if(!el)return;if(location.pathname.indexOf('/admin')!==0)el.setAttribute('data-mode','light');function hide(){el.setAttribute('data-hidden','');setTimeout(function(){el.style.display='none';},250);}function later(){requestAnimationFrame(function(){requestAnimationFrame(hide);});}if(document.readyState==='complete'){later();}else{window.addEventListener('load',later);}})();`,
           }}
         />
         <PaceLoader />

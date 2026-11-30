@@ -1,13 +1,14 @@
 import { describe, test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 
-// Regression: the navigation loader (spinner pill at the top center) used to stay on
-// screen after a navigation finished. Every tab tap must end with it hidden.
+// Regression: the navigation loader used to stay on screen after a navigation finished.
+// Every tab tap must end with it gone (it is the full-screen preloader overlay now).
 describe('navigation loader', { session: 'admin' }, () => {
   test('hides after each phone tab bar navigation', async ({ app, browser }) => {
     await app.open('/admin/dashboard');
     const tabBar = browser.locator('nav[aria-label="Primary"]');
-    const loader = browser.locator('[aria-label="Loading page"]');
+    // The full-screen Lodgebit preloader shown while a page change is pending.
+    const loader = browser.locator('.lb-overlay:not(#page-preloader)');
 
     const tabs: [string, string][] = [
       ['Calendar', '/admin/calendar'],
