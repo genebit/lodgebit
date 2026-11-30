@@ -40,6 +40,8 @@ describe('side nav rail', { session: 'admin' }, () => {
     const publicSiteCard = sideNav.getByRole('link', { name: /^Open public site/ });
     await expect(email).toBeVisible();
     await expect(publicSiteCard).toBeVisible();
+    // The toggle is a card with a visible label (an icon-only square in the rail).
+    await expect(sideNav.getByText('Collapse sidebar', { exact: true })).toBeVisible();
 
     // Keyboard, not a click: on the dev server the Next dev-tools badge covers the bottom-left
     // corner, where the toggle sits.
