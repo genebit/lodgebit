@@ -62,8 +62,9 @@ const bookingSchema = z.object({
   pax: z.coerce.number().int().min(1, "At least 1 person"),
   check_in: z.string().min(1, "Check-in date required"),
   check_out: z.string().min(1, "Check-out date required"),
-  total_amount: z.coerce.number().min(0),
-  amount_paid: z.coerce.number().min(0),
+  // Empty until typed or calculated (no 0 placeholder value); see the Payment step.
+  total_amount: z.number().min(0).nullish(),
+  amount_paid: z.number().min(0).nullish(),
   status: z.enum(["pending", "confirmed", "completed", "cancelled"]),
   notes: z.string().optional(),
 });
@@ -83,6 +84,11 @@ const MIN_PAX = 1;
 const MAX_PAX = 99;
 
 const php = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
+
+/** "₱1,000" or "₱1,000.50": pesos without trailing ".00". */
+function formatPesoShort(value: number): string {
+  return `₱${value.toLocaleString("en-PH", { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 })}`;
+}
 
 interface BookingFormProps {
   units: Unit[];
@@ -142,8 +148,8 @@ export default function BookingForm({
       notes: "",
       status: "pending",
       pax: 1,
-      total_amount: 0,
-      amount_paid: 0,
+      total_amount: null,
+      amount_paid: null,
       ...defaultValues,
       ...(prefillFromOcr && {
         guest_name: prefillFromOcr.guest_name ?? "",
@@ -151,7 +157,7 @@ export default function BookingForm({
         check_in: prefillFromOcr.check_in ?? "",
         check_out: prefillFromOcr.check_out ?? "",
         pax: prefillFromOcr.pax ?? 1,
-        total_amount: prefillFromOcr.total_amount ?? 0,
+        total_amount: prefillFromOcr.total_amount ?? null,
         notes: prefillFromOcr.notes ?? "",
       }),
     },
@@ -198,6 +204,23 @@ export default function BookingForm({
   const bookedStatus = !unitId ? "none" : !bookedForUnit ? "loading" : bookedForUnit.ok ? "ready" : "error";
   const unitNights = useMemo(() => bookedNights(bookedForUnit?.ranges ?? []), [bookedForUnit]);
   const stayOverlaps = overlapsBooked(checkIn.slice(0, 10), checkOut.slice(0, 10), unitNights);
+
+  // Total amount = the unit's nightly rate x nights, filled in automatically ("auto") until the
+  // admin types their own total ("manual"). An existing booking or a scanned contract keeps
+  // its own total. Clearing the field goes back to the calculated amount.
+  const nightlyRate = units.find((u) => u.id === unitId)?.price_per_night ?? null;
+  const stayNights =
+    checkIn && checkOut
+      ? Math.round((Date.parse(checkOut.slice(0, 10)) - Date.parse(checkIn.slice(0, 10))) / 86_400_000)
+      : 0;
+  const calculatedTotal = nightlyRate != null && stayNights > 0 ? Number(nightlyRate) * stayNights : null;
+  const [totalMode, setTotalMode] = useState<"auto" | "manual">(() =>
+    isEditing || prefillFromOcr?.total_amount != null ? "manual" : "auto",
+  );
+  useEffect(() => {
+    if (totalMode === "auto") setValue("total_amount", calculatedTotal, { shouldValidate: true });
+  }, [totalMode, calculatedTotal, setValue]);
+  const totalAmount = watch("total_amount");
   const balance = (Number(watch("total_amount")) || 0) - (Number(watch("amount_paid")) || 0);
 
   const isLastStep = step === LAST_STEP;
@@ -303,7 +326,10 @@ export default function BookingForm({
       else missing.push("Check-out Date");
 
       if (extractedData.pax) setValue("pax", extractedData.pax);
-      if (extractedData.total_amount) setValue("total_amount", extractedData.total_amount);
+      if (extractedData.total_amount) {
+        setTotalMode("manual");
+        setValue("total_amount", extractedData.total_amount);
+      }
       if (extractedData.notes) setValue("notes", extractedData.notes);
 
       setOcrSource("ocr");
@@ -330,7 +356,7 @@ export default function BookingForm({
     const res = await fetch(url, {
       method,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...data, source: ocrSource }),
+      body: JSON.stringify({ ...data, amount_paid: data.amount_paid ?? 0, source: ocrSource }),
     });
 
     if (!res.ok) {
@@ -376,6 +402,7 @@ export default function BookingForm({
   /** "New booking" from the summary: a blank form on step 1, scrolled to the top. */
   function startNewBooking() {
     reset();
+    setTotalMode(prefillFromOcr?.total_amount != null ? "manual" : "auto");
     setCompleted(new Set());
     setStep(0);
     setScanPreview(null);
@@ -616,17 +643,42 @@ export default function BookingForm({
           <>
             <FormSection title="Payment & status">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Controller
-                  control={control}
-                  name="total_amount"
-                  render={({ field }) => (
-                    <AmountInput
-                      label="Total Amount"
-                      value={field.value ?? null}
-                      onChange={(v) => field.onChange(v ?? 0)}
-                    />
+                <div className="flex flex-col gap-2">
+                  <Controller
+                    control={control}
+                    name="total_amount"
+                    render={({ field }) => (
+                      <AmountInput
+                        label="Total Amount"
+                        description={
+                          totalMode === "auto" && calculatedTotal != null && nightlyRate != null
+                            ? `${formatPesoShort(Number(nightlyRate))} × ${stayNights} ${stayNights === 1 ? "night" : "nights"}, from the unit's nightly rate`
+                            : undefined
+                        }
+                        value={field.value ?? null}
+                        onChange={(v) => {
+                          // Typing sets your own total; clearing it goes back to the calculation.
+                          setTotalMode(v == null ? "auto" : "manual");
+                          field.onChange(v);
+                        }}
+                      />
+                    )}
+                  />
+                  {totalMode === "manual" && calculatedTotal != null && totalAmount !== calculatedTotal && (
+                    <div className="flex flex-wrap items-center gap-x-2">
+                      <Text size="sm" color="secondary">
+                        Calculated: {formatPesoShort(calculatedTotal)}
+                      </Text>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        label="Use calculated"
+                        onClick={() => setTotalMode("auto")}
+                      />
+                    </div>
                   )}
-                />
+                </div>
 
                 <Controller
                   control={control}
@@ -635,7 +687,7 @@ export default function BookingForm({
                     <AmountInput
                       label="Amount Paid"
                       value={field.value ?? null}
-                      onChange={(v) => field.onChange(v ?? 0)}
+                      onChange={(v) => field.onChange(v)}
                     />
                   )}
                 />

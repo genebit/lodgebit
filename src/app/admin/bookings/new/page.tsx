@@ -10,7 +10,7 @@ export default async function NewBookingPage() {
   const supabase = await createClient();
   const { data: units } = await supabase
     .from("units")
-    .select("id, name, residence_id")
+    .select("id, name, residence_id, price_per_night")
     .eq("is_available", true)
     .order("name");
 

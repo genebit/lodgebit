@@ -84,7 +84,9 @@ describe('amount inputs', { session: 'admin' }, () => {
 
     const total = screen.getByRole('textbox', 'Total Amount');
     await expect(total).toHaveAttribute('inputmode', 'decimal');
-    await expect(total).toHaveValue('0.00');
+    // No value until typed or calculated: just the placeholder.
+    await expect(total).toHaveValue('');
+    await expect(total).toHaveAttribute('placeholder', '0.00');
 
     await total.fill('1234567.891');
     await expect(total).toHaveValue('1,234,567.89');
@@ -229,5 +231,38 @@ describe('booking created summary', { session: 'admin' }, () => {
     await expect(screen.getByRole('dialog')).toBeHidden();
     await expect(screen.getByRole('textbox', 'Guest Name Required')).toHaveValue('');
     expect(await browser.evaluate(() => (window as unknown as { __createCalls: number }).__createCalls)).toBe(1);
+  });
+});
+
+describe('automatic total', { session: 'admin' }, () => {
+  test('fills the total from the unit rate and nights, and can go back to it after an edit', async ({ app, screen, browser }) => {
+    await app.open('/admin/bookings/new');
+    const unit = await browser.evaluate(async () => {
+      const units = (await (await fetch('/api/units')).json()) as { name: string; price_per_night: number | null }[];
+      return units.find((u) => u.price_per_night) ?? null;
+    });
+    test.skip(!unit, 'needs a unit with a nightly rate');
+
+    await screen.getByRole('combobox', 'Unit Required').tap();
+    await screen.getByRole('option', { name: unit!.name, exact: true }).tap();
+    await screen.getByRole('list', { name: 'Booking steps' }).getByRole('button', { name: /Stay/ }).tap();
+    // Six months ahead, clear of real stays: two nights.
+    for (let i = 0; i < 6; i++) await screen.getByRole('button', { name: 'Next month' }).tap();
+    const days = browser.locator('[role="grid"] [role="gridcell"] button:not([disabled]):not([aria-disabled="true"])');
+    await days.nth(8).click();
+    await days.nth(10).click();
+    await screen.getByRole('list', { name: 'Booking steps' }).getByRole('button', { name: /Payment/ }).tap();
+
+    const expected = (unit!.price_per_night! * 2).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const total = screen.getByRole('textbox', 'Total Amount');
+    await expect(total).toHaveValue(expected);
+    await expect(screen.getByText(/× 2 nights, from the unit's nightly rate/)).toBeVisible();
+    await expect(screen.getByRole('textbox', 'Amount Paid')).toHaveValue('');
+
+    await total.fill('1234');
+    await screen.getByRole('textbox', 'Amount Paid').tap();
+    await expect(screen.getByText(/^Calculated: /)).toBeVisible();
+    await screen.getByRole('button', { name: 'Use calculated' }).tap();
+    await expect(total).toHaveValue(expected);
   });
 });

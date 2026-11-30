@@ -19,11 +19,11 @@ export default async function EditBookingPage({
 
   const [bookingRes, unitsRes] = await Promise.all([
     supabase.from("bookings").select("*").eq("id", id).single(),
-    supabase.from("units").select("id, name, residence_id").order("name"),
+    supabase.from("units").select("id, name, residence_id, price_per_night").order("name"),
   ]);
 
   const booking = bookingRes.data as Booking | null;
-  const units = (unitsRes.data ?? []) as Pick<Unit, "id" | "name" | "residence_id">[];
+  const units = (unitsRes.data ?? []) as Pick<Unit, "id" | "name" | "residence_id" | "price_per_night">[];
 
   if (!booking) notFound();
 
