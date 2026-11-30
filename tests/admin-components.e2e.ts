@@ -114,6 +114,45 @@ describe('booking calendar', { session: 'admin' }, () => {
     const hidden = await browser.evaluate(() => document.querySelectorAll('.rbc-show-more').length);
     expect(hidden).toBe(0);
   });
+
+  // Regression: on wide screens, after some scrolls the centered month stayed dimmed while a
+  // neighbor was highlighted (the focus came from IntersectionObserver threshold batches).
+  test('highlights the centered month after scrolling the strip', async ({ app, browser }) => {
+    await browser.setViewport({ width: 1280, height: 800 });
+    await app.open('/admin/calendar');
+    const strip = browser.locator('.booking-month-strip');
+    await expect(strip).toBeVisible();
+    const box = await strip.boundingBox();
+    if (!box) throw new Error('month strip has no box');
+    await browser.mouse.move(box.x + box.width / 2, box.y + 200);
+    const months = () =>
+      browser.evaluate(() => {
+        const s = document.querySelector('.booking-month-strip')!;
+        const r = s.getBoundingClientRect();
+        const center = r.left + r.width / 2;
+        let centered = '';
+        let best = Infinity;
+        for (const el of s.querySelectorAll('section[data-index]')) {
+          const c = el.getBoundingClientRect();
+          const d = Math.abs(c.left + c.width / 2 - center);
+          if (d < best) {
+            best = d;
+            centered = el.getAttribute('aria-label') ?? '';
+          }
+        }
+        const highlighted = s.querySelector('section[aria-current="date"]')?.getAttribute('aria-label') ?? '';
+        return { centered, highlighted };
+      });
+
+    // Uneven wheel gestures both ways; these left a neighbor highlighted before the fix.
+    for (const delta of [400, 250, -600, 700, -1400, 300]) {
+      for (let step = 0; step < 4; step++) await browser.mouse.wheel(delta / 4, 0);
+      await expect.poll(async () => {
+        const { centered, highlighted } = await months();
+        return centered !== '' && centered === highlighted;
+      }, { timeout: 3_000 }).toBe(true);
+    }
+  });
 });
 
 describe('dashboard booked-dates calendar', { session: 'admin' }, () => {
