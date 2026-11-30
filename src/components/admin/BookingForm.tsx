@@ -2,8 +2,8 @@
 
 // Responsive contract (390 and 1280, no horizontal scroll at 390): a 640px column with a
 // three-step Stepper on top (Guest, Stay, Payment), then the active step's titled sections,
-// then a sticky action bar (bottom of the screen, above the phone tab bar; full bleed on
-// phones). The bar is one row of large buttons at every width: Back or Cancel on the left, the
+// then the action bar (phones: fixed right on top of the tab bar, full width; md+: sticky at
+// the bottom of the screen). The bar is one row of large buttons at every width: Back or Cancel on the left, the
 // single primary action on the right (Next, then Create Booking; Save on every step when
 // editing, with a secondary Next beside it). Field grids are one column on phones and two
 // from sm.
@@ -737,13 +737,17 @@ export default function BookingForm({
         )}
       </div>
 
-      {/* Action bar: sticky to the bottom of the screen (above the phone tab bar), so the step
-          actions stay in reach past the tall calendar. Left: the way back (Cancel on the first
+      {/* Action bar, always in reach past the tall calendar. Phones (<md): fixed right on top
+          of the tab bar (bottom = --phone-tab-bar-height, the tab bar's own height including the
+          home-indicator inset), the same way the fixed tab bar is placed; a sticky bar was
+          measured from a different edge on iOS and left a gap where content showed through. The
+          spacer keeps the last fields clear of it. md+: sticky at the bottom of the screen. Left: the way back (Cancel on the first
           step, Back after it). Right: the one primary action (Next for a new booking until its
           last step, then Create Booking; Save on every step when editing, with Next as a
           secondary beside it). Before the last step of a new booking, Next is the submit button,
           so Enter in a field also means Next. */}
-      <div className="sticky bottom-[calc(3.5rem+1px+env(safe-area-inset-bottom))] z-10 -mx-4 border-t border-border bg-[var(--color-background-surface)] px-4 py-3 sm:mx-0 sm:px-0 md:bottom-0">
+      <div aria-hidden className="h-16 md:hidden" />
+      <div className="fixed inset-x-0 bottom-[var(--phone-tab-bar-height)] z-30 border-t border-border bg-[var(--color-background-surface)] px-4 py-3 md:sticky md:inset-x-auto md:bottom-0 md:z-10 md:px-0">
         <div className="flex items-center gap-2">
           {step > 0 ? (
             <Button

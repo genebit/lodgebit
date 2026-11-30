@@ -127,3 +127,29 @@ describe('dashboard hide amounts', { session: 'admin' }, () => {
     await expect(screen.getByRole('region', { name: 'Gross revenue' })).not.toContainText('•••');
   });
 });
+
+describe('dashboard share performance', { session: 'admin' }, () => {
+  test('opens a story preview from the toolbar share button', async ({ app, screen, browser }) => {
+    await app.open('/admin/dashboard');
+    await screen.getByRole('button', { name: 'Share performance' }).tap();
+
+    const dialog = screen.getByRole('dialog', { name: 'Share performance' });
+    await expect(dialog).toBeVisible();
+    const preview = browser.locator('img[alt^="Story image of"]');
+    await expect(preview).toBeVisible({ timeout: 30_000 });
+    const size = () => browser.evaluate(async () => {
+      const img = document.querySelector('img[alt^="Story image of"]') as HTMLImageElement;
+      if (!img.complete) await new Promise((r) => (img.onload = r));
+      return `${img.naturalWidth}x${img.naturalHeight}`;
+    });
+    expect(await size()).toBe('1080x1920');
+
+    await screen.getByRole('switch', { name: /Include revenue/ }).tap();
+    await expect(preview).toHaveAttribute('alt', /with revenue/, { timeout: 30_000 });
+    await expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled();
+    await app.screenshot('share-dialog-phone');
+
+    await screen.getByRole('button', { name: /Close/ }).tap();
+    await expect(dialog).toBeHidden();
+  });
+});

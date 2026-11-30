@@ -24,6 +24,10 @@ const withPWA = require("next-pwa")({
 
 const nextConfig: NextConfig = {
   turbopack: {},
+  // The share-image route reads its fonts from disk; make sure they ship with the function.
+  outputFileTracingIncludes: {
+    "/api/share/performance": ["./src/assets/fonts/**"],
+  },
   images: {
     remotePatterns: [
       {

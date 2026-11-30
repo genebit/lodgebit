@@ -82,6 +82,7 @@ export default async function ResidencePage({ params }: { params: Promise<{ slug
     .from("bookings")
     .select("check_in, check_out, unit_id, units(name)")
     .in("status", ["confirmed", "pending"])
+    .is("deleted_at", null)
     .gte("check_out", today);
 
   const bookings = (bookingsData ?? []) as BookingWithUnit[];

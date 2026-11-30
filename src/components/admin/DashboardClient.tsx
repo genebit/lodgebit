@@ -11,11 +11,13 @@
  * - Revenue chart (always Jan to Dec of the current year) and the booked-dates calendar share
  *   one Card: stacked below lg, side by side with a divider from lg (calendar column 18rem).
  *   Neither follows the period filter; the calendar always shows every non-cancelled booking.
- * - "Hide amounts" eye toggle at the end of the period toolbar (the segmented control shrinks
+ * - Share and "Hide amounts" eye buttons at the end of the period toolbar (the segmented control shrinks
  *   to make room on phones). Hidden: amounts read "₱ •••••", the revenue delta and sparkline
  *   are dropped, the yearly chart shows equal dimmed placeholder bars without its amount axis
  *   or tooltip. The choice is a
  *   cookie the page reads on the server, so it survives reloads without a flash of amounts.
+ * - Share button (next to the eye toggle) opens SharePerformanceDialog: a story image of the
+ *   selected period to share or download.
  * Nothing scrolls horizontally at 390px.
  */
 
@@ -37,6 +39,7 @@ import {
   subWeeks,
   subMonths,
   subYears,
+  subDays,
 } from "date-fns";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from "recharts";
 import { Button } from "@astryxdesign/core/Button";
@@ -60,9 +63,10 @@ import { Text } from "@astryxdesign/core/Text";
 import { Calendar, CalendarDayButton } from "@/components/ui/calendar";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { cn } from "@/lib/utils";
-import { TrendingUp, TrendingDown, Users, BedDouble, CalendarDays, Wallet, Eye, EyeOff } from "lucide-react";
+import { TrendingUp, TrendingDown, Users, BedDouble, CalendarDays, Wallet, Eye, EyeOff, Share2 } from "lucide-react";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { MASKED_AMOUNT, saveHideFinancials } from "@/lib/hide-financials";
+import SharePerformanceDialog from "@/components/admin/SharePerformanceDialog";
 import type { DashboardBooking } from "@/app/admin/dashboard/page";
 
 type Period = "week" | "month" | "year" | "all";
@@ -105,6 +109,16 @@ function filterByPeriod(bookings: DashboardBooking[], period: Period): Dashboard
   const interval = getPeriodInterval(period);
   if (!interval) return bookings;
   return bookings.filter((b) => isWithinInterval(parseISO(b.check_in), interval));
+}
+
+/**
+ * The nights of a stay: check-in up to the day before check-out (the guest leaves on the
+ * check-out morning, so that night is free). Same rule as the booking form and the share image.
+ */
+function stayNights(b: DashboardBooking): Date[] {
+  const start = parseISO(b.check_in);
+  const lastNight = subDays(parseISO(b.check_out), 1);
+  return lastNight < start ? [] : eachDayOfInterval({ start, end: lastNight });
 }
 
 function formatCurrency(val: number) {
@@ -169,6 +183,7 @@ export default function DashboardClient({
   defaultHideFinancials = false,
 }: Props) {
   const [hideFinancials, setHideFinancials] = useState(defaultHideFinancials);
+  const [isShareOpen, setIsShareOpen] = useState(false);
   /** Money as shown: formatted, or masked while amounts are hidden. */
   const money = (val: number) => (hideFinancials ? MASKED_AMOUNT : formatCurrency(val));
 
@@ -279,7 +294,7 @@ export default function DashboardClient({
         .filter((b) => b.status !== "cancelled")
         .flatMap((b) => {
           try {
-            return eachDayOfInterval({ start: parseISO(b.check_in), end: parseISO(b.check_out) });
+            return stayNights(b);
           } catch {
             return [];
           }
@@ -298,7 +313,7 @@ export default function DashboardClient({
       .filter((b) => b.status !== "cancelled" && b.unit_name)
       .forEach((b) => {
         try {
-          const days = eachDayOfInterval({ start: parseISO(b.check_in), end: parseISO(b.check_out) });
+          const days = stayNights(b);
           const color = unitColorMap.get(b.unit_name!) ?? FALLBACK_DOT_COLOR;
           days.forEach((day) => {
             const key = format(day, "yyyy-MM-dd");
@@ -386,12 +401,20 @@ export default function DashboardClient({
         </div>
         <IconButton
           variant="secondary"
+          label="Share performance"
+          tooltip="Share performance"
+          icon={<Share2 className="h-4 w-4" />}
+          onClick={() => setIsShareOpen(true)}
+          className="shrink-0 sm:ml-auto"
+        />
+        <IconButton
+          variant="secondary"
           label={hideFinancials ? "Show amounts" : "Hide amounts"}
           tooltip={hideFinancials ? "Show amounts" : "Hide amounts"}
           icon={hideFinancials ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           onClick={toggleHideFinancials}
           aria-pressed={hideFinancials}
-          className="shrink-0 sm:ml-auto"
+          className="shrink-0"
         />
       </div>
 
@@ -624,6 +647,13 @@ export default function DashboardClient({
           </div>
         </div>
       </Card>
+
+      <SharePerformanceDialog
+        isOpen={isShareOpen}
+        onOpenChange={setIsShareOpen}
+        period={period}
+        periodLabel={PERIOD_LABELS[period]}
+      />
 
       {/* Recent bookings */}
       <Card padding={0}>

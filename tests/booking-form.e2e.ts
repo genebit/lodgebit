@@ -138,7 +138,7 @@ describe('booked days', { session: 'admin' }, () => {
     await screen.getByRole('combobox', 'Unit Required').tap();
     await screen.getByRole('option', { name: stay!.unit, exact: true }).tap();
     await screen.getByRole('list', { name: 'Booking steps' }).getByRole('button', { name: /Stay/ }).tap();
-    await expect(screen.getByText(/Greyed-out days are inside another stay/)).toBeVisible();
+    await expect(screen.getByText(/Greyed-out days are nights already booked/)).toBeVisible();
 
     const [y, m, d] = stay!.checkIn.split('-').map(Number);
     const inside = new Date(y, m - 1, d + 1);
@@ -153,6 +153,12 @@ describe('booked days', { session: 'admin' }, () => {
       return cell ? { html: cell.outerHTML.slice(0, 300), disabled: (cell as HTMLButtonElement).disabled || cell.getAttribute('aria-disabled') === 'true' } : null;
     }, label);
     expect(state?.disabled).toBe(true);
+    // Its check-in day is a booked night too, so it cannot start a stay.
+    const checkInDisabled = await browser.evaluate((ymd: string) => {
+      const el = document.querySelector(`[role="grid"] [data-date="${ymd}"]`);
+      return el?.getAttribute('aria-disabled') === 'true';
+    }, stay!.checkIn);
+    expect(checkInDisabled).toBe(true);
 
     // Who occupies them: the stay is listed under the calendar for the months on screen.
     const booked = screen.getByRole('region', { name: /^Booked in / });
@@ -264,5 +270,53 @@ describe('automatic total', { session: 'admin' }, () => {
     await expect(screen.getByText(/^Calculated: /)).toBeVisible();
     await screen.getByRole('button', { name: 'Use calculated' }).tap();
     await expect(total).toHaveValue(expected);
+  });
+});
+
+describe('stay check-out limits', { session: 'admin' }, () => {
+  test('after picking a check-in, allows check-out up to the morning of the next booking', async ({ app, screen, browser }) => {
+    await app.open('/admin/bookings/new');
+    // A live stay of 2+ nights from this month on, starting on day 3 or later, whose unit has
+    // the two nights before it free: those make the check-in we pick.
+    const plan = await browser.evaluate(async () => {
+      const rows = (await (await fetch('/api/bookings')).json()) as {
+        status: string; check_in: string; check_out: string; unit_id: string; units: { name: string } | null;
+      }[];
+      const live = rows.filter((b) => b.status !== 'cancelled');
+      const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const shift = (s: string, n: number) => { const [y, m, d] = s.split('-').map(Number); return ymd(new Date(y, m - 1, d + n)); };
+      const booked = (unit: string, night: string) =>
+        live.some((b) => b.unit_id === unit && b.check_in.slice(0, 10) <= night && night < b.check_out.slice(0, 10));
+      const today = new Date();
+      const monthStart = ymd(new Date(today.getFullYear(), today.getMonth(), 1));
+      for (const b of live) {
+        const ci = b.check_in.slice(0, 10);
+        const nights = (Date.parse(b.check_out) - Date.parse(b.check_in)) / 86_400_000;
+        if (!b.units || nights < 2 || ci < monthStart || Number(ci.slice(8)) < 3) continue;
+        const anchor = shift(ci, -2);
+        if (booked(b.unit_id, anchor) || booked(b.unit_id, shift(ci, -1))) continue;
+        return { unit: b.units.name, anchor, checkIn: ci, inside: shift(ci, 1) };
+      }
+      return null;
+    });
+    test.skip(!plan, 'needs a 2+ night stay with two free nights before it');
+
+    await screen.getByRole('combobox', 'Unit Required').tap();
+    await screen.getByRole('option', { name: plan!.unit, exact: true }).tap();
+    await screen.getByRole('list', { name: 'Booking steps' }).getByRole('button', { name: /Stay/ }).tap();
+    await expect(screen.getByText(/Greyed-out days are nights already booked/)).toBeVisible();
+    const [y, m] = plan!.checkIn.split('-').map(Number);
+    const today = new Date();
+    const months = (y - today.getFullYear()) * 12 + (m - 1) - today.getMonth();
+    for (let i = 0; i < months; i++) await screen.getByRole('button', { name: 'Next month' }).tap();
+
+    const disabled = (ymd: string) =>
+      browser.evaluate((d: string) => document.querySelector(`[role="grid"] [data-date="${d}"]`)?.getAttribute('aria-disabled') === 'true', ymd);
+    expect(await disabled(plan!.checkIn)).toBe(true);
+
+    await browser.locator(`[role="grid"] [data-date="${plan!.anchor}"]`).first().click();
+    // Check-out on the next booking's check-in morning is fine; the night after is not.
+    await expect.poll(() => disabled(plan!.checkIn)).toBe(false);
+    expect(await disabled(plan!.inside)).toBe(true);
   });
 });

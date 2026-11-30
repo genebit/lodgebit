@@ -4,10 +4,12 @@
 // container is at least TWO_MONTH_MIN_WIDTH wide), centered in a bordered panel. Below it,
 // two equal columns at every width (fits 390): check-in date + time, check-out date + time.
 // A nights count and a "Clear dates" action sit under the columns.
-// Booked days (`bookedNights`, the unit's other stays): days inside an existing stay are
-// disabled; a stay's first and last day stay pickable (as a check-out and a check-in). A
-// status line above the calendar says whether booked days are loading, failed, or shown, and
-// a picked range that still sleeps on a booked night shows an overlap error.
+// Booked nights (`bookedNights`, the unit's other stays; a stay's nights run from check-in up
+// to the day before check-out): before a check-in is picked, booked nights are disabled
+// (another guest's check-out day stays open); after it, only check-out days that keep every
+// night free stay open, up to the morning of the next booked night. A status line above the
+// calendar says whether booked days are loading, failed, or shown, and a range that still
+// sleeps on a booked night (say the unit changed afterwards) shows an overlap error.
 // Who occupies them: under the calendar, a list of the other stays that fall in the months on
 // screen (guest, dates, nights, status), following the calendar as it pages. Day cells cannot
 // carry names (Astryx Calendar has no per-day rendering), and a list also works on touch.
@@ -20,7 +22,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
-import { OVERLAP_MESSAGE, addDays, isInsideBookedStay, overlapsBooked, toYmd, type BookedRange } from "@/lib/booked-dates";
+import { OVERLAP_MESSAGE, addDays, isSelectableStayDay, overlapsBooked, toYmd, type BookedRange } from "@/lib/booked-dates";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 
 const DEFAULT_CHECK_IN_TIME = "14:00";
@@ -111,9 +113,26 @@ export function CheckInOutInput({
     startDate && endDate ? ({ start: startDate, end: endDate } as DateRange) : null;
   const nights = range ? nightsBetween(startDate, endDate) : 0;
 
+  // The check-in picked so far (the Calendar's in-progress range start). The Calendar does not
+  // report it, so it is mirrored from the clicks: the first click on an enabled day starts a
+  // range, a second click completes it (or, on the same day, cancels it), Escape cancels.
+  const [anchor, setAnchor] = useState<string | null>(null);
+  function trackDayClick(e: React.MouseEvent<HTMLDivElement>) {
+    const day = (e.target as HTMLElement).closest<HTMLElement>("[data-date]");
+    if (!day || day.getAttribute("aria-disabled") === "true" || (day as HTMLButtonElement).disabled) return;
+    const date = day.getAttribute("data-date");
+    if (!date) return;
+    setAnchor((prev) => (prev === null ? date : null));
+  }
+
+  // Booked nights: before a check-in is picked only free nights are open; after it, only
+  // check-out days that keep every night of the stay free (see isSelectableStayDay).
   const dateConstraints = useMemo(
-    () => (bookedNights && bookedNights.size > 0 ? [(date: Date) => !isInsideBookedStay(toYmd(date), bookedNights)] : []),
-    [bookedNights],
+    () =>
+      bookedNights && bookedNights.size > 0
+        ? [(date: Date) => isSelectableStayDay(toYmd(date), bookedNights, anchor)]
+        : [],
+    [bookedNights, anchor],
   );
   // The first month on screen (the Calendar opens on the selected start, else today) and how
   // many months show, to list the stays that fall in view.
@@ -129,11 +148,13 @@ export function CheckInOutInput({
   const shownError = error ?? (overlap ? OVERLAP_MESSAGE : undefined);
 
   function handleRangeChange(next: DateRange) {
+    setAnchor(null);
     onChangeCheckIn(`${next.start}T${checkInTime}`);
     onChangeCheckOut(`${next.end}T${checkOutTime}`);
   }
 
   function clearDates() {
+    setAnchor(null);
     onChangeCheckIn("");
     onChangeCheckOut("");
   }
@@ -145,6 +166,10 @@ export function CheckInOutInput({
         ref={panelRef}
         className="flex justify-center overflow-x-auto rounded-lg border border-border p-3"
         aria-disabled={isDisabled || undefined}
+        onClickCapture={trackDayClick}
+        onKeyDownCapture={(e) => {
+          if (e.key === "Escape") setAnchor(null);
+        }}
       >
         <Calendar
           mode="range"
@@ -284,7 +309,7 @@ function BookedDaysStatus({ status, count }: { status: NonNullable<CheckInOutInp
   return (
     <Text size="sm" color="secondary" display="block">
       {count > 0
-        ? "Greyed-out days are inside another stay for this unit. Check-in and check-out days stay open."
+        ? "Greyed-out days are nights already booked for this unit. After you pick a check-in, you can check out up to the morning of the next booking."
         : "This unit has no other bookings."}
     </Text>
   );

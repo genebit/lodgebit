@@ -117,6 +117,10 @@
   --brand-deep-sea-green: #075056;
   --brand-wild-sand: #E4EEF0;
   --brand-blaze-orange: #FF5B04;
+
+  /* Height of the phone tab bar (AdminShell MobileTabBar): 56px items + 1px top border + the
+     home-indicator inset. Things fixed above the tab bar sit at this bottom offset. */
+  --phone-tab-bar-height: calc(3.5rem + 1px + env(safe-area-inset-bottom));
 }
 
 /* The guest-facing site is always light (the nested Astryx <Theme mode="light"> handles
