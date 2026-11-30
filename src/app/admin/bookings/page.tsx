@@ -21,7 +21,7 @@ import { ids, listHref, parseSearch, searchWords, wordFilter } from "@/lib/searc
 import ListSearch from "@/components/admin/ListSearch";
 import NoSearchResults from "@/components/admin/NoSearchResults";
 import { Button } from "@astryxdesign/core/Button";
-import { Plus } from "lucide-react";
+import { Icon } from "@/components/Icon";
 
 export const metadata: Metadata = { title: "Bookings" };
 
@@ -86,7 +86,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Sea
             href="/admin/bookings/new"
             variant="primary"
             label="New Booking"
-            icon={<Plus className="h-4 w-4" />}
+            icon={<Icon name="newBooking" size={18} />}
           />
         }
       />

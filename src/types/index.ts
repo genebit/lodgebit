@@ -10,6 +10,7 @@ export type UnitInsert = Database["public"]["Tables"]["units"]["Insert"];
 export type Residence = Database["public"]["Tables"]["residences"]["Row"];
 export type ResidenceInsert = Database["public"]["Tables"]["residences"]["Insert"];
 export type Admin = Database["public"]["Tables"]["admins"]["Row"];
+export type AdminPreferencesRow = Database["public"]["Tables"]["admin_preferences"]["Row"];
 export type GuestId = Database["public"]["Tables"]["guest_ids"]["Row"];
 export type ContractScan = Database["public"]["Tables"]["contract_scans"]["Row"];
 export type BookingLog = Database["public"]["Tables"]["booking_logs"]["Row"];

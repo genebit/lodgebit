@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M3.5 20.5 H20.5 M7 20.5 V5.5 a2 2 0 0 1 2 -2 H15 a2 2 0 0 1 2 2 V20.5"/>
+  <!-- active dot (shown only on the active nav item) -->
+  <circle cx="14" cy="12.5" r="1.6" fill="#FF5F00" stroke="none"/>
+</svg>

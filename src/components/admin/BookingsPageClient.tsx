@@ -22,11 +22,13 @@ import { useToast } from "@astryxdesign/core/Toast";
 import { Card } from "@astryxdesign/core/Card";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Text } from "@astryxdesign/core/Text";
-import { Plus, Trash2, ClipboardList } from "lucide-react";
+import { Trash2, ClipboardList } from "lucide-react";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import BookingTableRows, { BookingListRows } from "@/components/admin/BookingTableRows";
 import RowsSkeleton from "@/components/admin/RowsSkeleton";
 import type { BookingStatusFilter } from "@/lib/booking-status";
 import type { Booking } from "@/types";
+import { Icon } from "@/components/Icon";
 
 interface BookingRow extends Booking {
   units: { name: string } | null;
@@ -49,6 +51,7 @@ export default function BookingsPageClient({ bookings, status }: Props) {
   const router = useRouter();
   const showToast = useToast();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [bulkStatus, setBulkStatus] = useState<string>("confirmed");
   const [isPending, startTransition] = useTransition();
 
@@ -128,31 +131,33 @@ export default function BookingsPageClient({ bookings, status }: Props) {
   if (bookings.length === 0) {
     const filtered = status !== "all";
     return (
-      <EmptyState
-        title={filtered ? `No ${status} bookings` : "No bookings yet"}
-        description={
-          filtered
-            ? "Bookings with this status will appear here."
-            : "Add a booking to start tracking stays, payments and guest IDs."
-        }
-        icon={<ClipboardList className="h-8 w-8" />}
-        actions={
-          <Button
-            href="/admin/bookings/new"
-            variant="primary"
-            label="New Booking"
-            icon={<Plus className="h-4 w-4" />}
-          />
-        }
-      />
+      <div className="ui-fade">
+        <EmptyState
+          title={filtered ? `No ${status} bookings` : "No bookings yet"}
+          description={
+            filtered
+              ? "Bookings with this status will appear here."
+              : "Add a booking to start tracking stays, payments and guest IDs."
+          }
+          icon={<ClipboardList className="h-8 w-8" />}
+          actions={
+            <Button
+              href="/admin/bookings/new"
+              variant="primary"
+              label="New Booking"
+              icon={<Icon name="newBooking" size={18} />}
+            />
+          }
+        />
+      </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="ui-fade flex flex-col gap-3">
       {selectedIds.size > 0 && (
         // Sticky, elevated strip so the bulk actions stay in reach while scrolling a long list.
-        <Card elevation="med" padding={2} className="bulk-action-bar sticky top-2 z-10">
+        <Card elevation="med" padding={2} className="bulk-action-bar ui-enter sticky top-2 z-10">
           <div className="flex flex-wrap items-center gap-2">
             <Text weight="medium" hasTabularNumbers className="mr-auto pl-1">
               {selectedIds.size} selected
@@ -192,7 +197,7 @@ export default function BookingsPageClient({ bookings, status }: Props) {
                 variant="destructive"
                 label="Delete"
                 icon={<Trash2 className="h-3.5 w-3.5" />}
-                onClick={handleBulkDelete}
+                onClick={() => setIsConfirmingDelete(true)}
                 isDisabled={isPending}
                 className="shrink-0"
               />
@@ -234,6 +239,17 @@ export default function BookingsPageClient({ bookings, status }: Props) {
       </div>
         </>
       )}
+      <AlertDialog
+        isOpen={isConfirmingDelete}
+        onOpenChange={setIsConfirmingDelete}
+        title={`Delete ${selectedIds.size} ${selectedIds.size === 1 ? "booking" : "bookings"}?`}
+        description="They are removed from the bookings list, the calendars and the dashboard. This can't be undone from the app."
+        actionLabel={selectedIds.size === 1 ? "Delete booking" : "Delete bookings"}
+        onAction={() => {
+          setIsConfirmingDelete(false);
+          void handleBulkDelete();
+        }}
+      />
     </div>
   );
 }

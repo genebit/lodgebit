@@ -36,6 +36,35 @@ export interface Database {
           created_at?: string;
         };
       };
+      admin_preferences: {
+        Row: {
+          admin_id: string;
+          avatar_style: string | null;
+          avatar_seed: string | null;
+          text_size: string;
+          page_background: string;
+          color_mode: string;
+          updated_at: string;
+        };
+        Insert: {
+          admin_id: string;
+          avatar_style?: string | null;
+          avatar_seed?: string | null;
+          text_size?: string;
+          page_background?: string;
+          color_mode?: string;
+          updated_at?: string;
+        };
+        Update: {
+          admin_id?: string;
+          avatar_style?: string | null;
+          avatar_seed?: string | null;
+          text_size?: string;
+          page_background?: string;
+          color_mode?: string;
+          updated_at?: string;
+        };
+      };
       residences: {
         Row: {
           id: string;

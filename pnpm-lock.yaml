@@ -14,6 +14,12 @@ importers:
       '@astryxdesign/theme-neutral':
         specifier: 0.7.17
         version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(@types/react@19.2.18)(react@19.2.4)
+      '@dicebear/core':
+        specifier: ^11.0.0
+        version: 11.0.0
+      '@dicebear/styles':
+        specifier: ^11.0.0
+        version: 11.0.0
       '@hookform/resolvers':
         specifier: ^5.2.2
         version: 5.9.1(@standard-schema/spec@1.1.0)(ajv-formats@2.1.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.86.0(react@19.2.4))(zod@3.25.76)
@@ -830,6 +836,13 @@ packages:
 
   '@date-fns/tz@1.5.0':
     resolution: {integrity: sha512-lwYN/vDPeNRULcepoE/LO2Pgx+7/RV+S9ARfbc9lr2DtGkOD7pAiruHvbR1RX3Qyf6ja47EWJDMsNK5vK08DJg==}
+
+  '@dicebear/core@11.0.0':
+    resolution: {integrity: sha512-L0k5hMkpfyukn+Me5zF69+Gvo2Pvv/z1NXnQwNPrgN2gC2DQKp/yUNVmzs0dyOYquouHKvqzYPYtK4rulTg7yQ==}
+    engines: {node: '>=22.0.0'}
+
+  '@dicebear/styles@11.0.0':
+    resolution: {integrity: sha512-rVMdmfy0JTEFLZ8ad8/jqB6yFHQZiHogqHP1Ul68EZA9SEloJzlAMGGUxPrLiCvT98GA8Tu5LGAw9DZkJMJHrg==}
 
   '@dual-bundle/import-meta-resolve@4.2.1':
     resolution: {integrity: sha512-id+7YRUgoUX6CgV0DtuhirQWodeeA7Lf4i2x71JS/vtA5pRb/hIGWlw+G6MeXvsM+MXrz0VAydTGElX1rAfgPg==}
@@ -5683,6 +5696,10 @@ snapshots:
       css-tree: 3.2.1
 
   '@date-fns/tz@1.5.0': {}
+
+  '@dicebear/core@11.0.0': {}
+
+  '@dicebear/styles@11.0.0': {}
 
   '@dual-bundle/import-meta-resolve@4.2.1': {}
 

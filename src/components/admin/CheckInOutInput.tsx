@@ -186,7 +186,11 @@ export function CheckInOutInput({
       {bookedStatus === "ready" && (bookedNights?.size ?? 0) > 0 && (
         <StaysInView stays={staysInView} viewStart={viewStart} monthsShown={monthsShown} />
       )}
-      {shownError && <FieldStatus type="error" variant="detached" message={shownError} />}
+      {shownError && (
+        <div className="ui-enter">
+          <FieldStatus type="error" variant="detached" message={shownError} />
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3">
         <StayEnd label="Check-in" date={startDate} />
@@ -212,7 +216,7 @@ export function CheckInOutInput({
       </div>
 
       {range && (
-        <div className="flex items-center justify-between gap-3">
+        <div className="ui-enter flex items-center justify-between gap-3">
           <Text weight="medium">
             {nights} {nights === 1 ? "night" : "nights"}
           </Text>
@@ -243,7 +247,7 @@ function StaysInView({ stays, viewStart, monthsShown }: { stays: BookedRange[]; 
     toLocalDate(monthStartAfter(viewStart, i)).toLocaleDateString("en-PH", { month: "long" }),
   ).join(" and ");
   return (
-    <section aria-label={`Booked in ${months}`} className="flex flex-col gap-2">
+    <section aria-label={`Booked in ${months}`} className="ui-enter flex flex-col gap-2">
       <Text size="sm" weight="semibold" display="block">
         Booked in {months}
       </Text>
@@ -299,11 +303,13 @@ function BookedDaysStatus({ status, count }: { status: NonNullable<CheckInOutInp
   }
   if (status === "error") {
     return (
-      <Banner
-        status="error"
-        title="Could not load booked days"
-        description="You can still pick dates; saving checks for overlaps."
-      />
+      <div className="ui-enter">
+        <Banner
+          status="error"
+          title="Could not load booked days"
+          description="You can still pick dates; saving checks for overlaps."
+        />
+      </div>
     );
   }
   return (

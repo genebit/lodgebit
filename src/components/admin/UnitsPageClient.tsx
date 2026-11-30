@@ -82,21 +82,23 @@ export default function UnitsPageClient({ units }: Props) {
 
   if (units.length === 0) {
     return (
-      <EmptyState
-        title="No units yet"
-        description="Add your first unit to start taking bookings for it."
-        icon={<BedDouble className="h-8 w-8" />}
-        actions={
-          <Button href="/admin/units/new" variant="primary" label="New Unit" icon={<Plus className="h-4 w-4" />} />
-        }
-      />
+      <div className="ui-fade">
+        <EmptyState
+          title="No units yet"
+          description="Add your first unit to start taking bookings for it."
+          icon={<BedDouble className="h-8 w-8" />}
+          actions={
+            <Button href="/admin/units/new" variant="primary" label="New Unit" icon={<Plus className="h-4 w-4" />} />
+          }
+        />
+      </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="ui-fade flex flex-col gap-3">
       {selectedIds.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted px-3 py-2">
+        <div className="ui-enter flex flex-wrap items-center gap-2 rounded-lg bg-muted px-3 py-2">
           <span className="mr-auto">
             <Text weight="medium" hasTabularNumbers>
               {selectedIds.size} selected

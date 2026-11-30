@@ -5,7 +5,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
   return (
     <LenisProvider>
       <PublicLightTheme>
-        <div className="theme-light">{children}</div>
+        <div className="theme-light pub-site">{children}</div>
       </PublicLightTheme>
     </LenisProvider>
   );

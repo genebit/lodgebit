@@ -9,6 +9,9 @@
 /* `dark:` utilities follow the app theme toggle (src/lib/theme.tsx sets .dark on <html>);
    the guest-facing site opts out with .theme-light. */
 @custom-variant dark (&:is(.dark *):not(.theme-light, .theme-light *));
+/* `short:` for windows too short to fit everything in the side nav (e.g. a 13" laptop with the
+   browser chrome open); the side nav's public-site preview hides there. */
+@custom-variant short (@media (max-height: 720px));
 
 /*
  * Token bridge: the Tailwind color/radius names the app already uses resolve to Astryx
@@ -66,14 +69,187 @@
     color: inherit;
   }
 
+  /* Plain interactive elements change colour smoothly. In the base layer, so Astryx
+     components keep their own transitions. */
+  :where(a, button, summary, [role="button"], [role="tab"], [data-ripple]) {
+    transition-property: color, background-color, border-color, box-shadow, opacity;
+    transition-duration: 150ms;
+    transition-timing-function: ease-out;
+  }
+
   /* Numbers line up in tables, KPIs and amounts. */
   :where(td, .tabular-nums) {
     font-variant-numeric: tabular-nums;
   }
 }
 
-/* Display face for big main headings: Bricolage Grotesque, semibold and tightly tracked. In
-   the utilities layer so it wins over Astryx Heading styles. */
+/* Motion. Things that appear ease in instead of snapping: `ui-enter` fades and rises 4px,
+   `ui-fade` only fades. Both are entrance-only and short (about 0.2s). They end at
+   `transform: none`, so they never leave a containing block behind for fixed children. */
+@keyframes ui-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ui-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Theme switch: the light/dark change cross-fades (src/lib/theme.tsx). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 280ms;
+  animation-timing-function: ease-out;
+}
+
+/* Lodgebit preloader (src/components/Preloader.tsx): the brand mark drawn in one line. The
+   house draws itself, the orange ring draws round and its dot pops, then both erase; a 2.6s
+   loop. Colours come from the brand kit tokens (--lb-mark, --lb-orange, --lb-ink, --lb-bg),
+   which switch for dark mode. `.lb-overlay` centres it full screen over the app background;
+   [data-hidden] fades it out over 200ms. [data-mode="light"] pins it light (the guest-facing
+   site is always light). Reduced motion: the finished mark and "Loading..." show still. */
+@layer components {
+  .lb-preloader {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    font: 600 13px var(--font-figtree), Figtree, sans-serif;
+    letter-spacing: 0.04em;
+    color: var(--lb-ink);
+  }
+  .lb-overlay[data-mode="light"] {
+    --lb-bg: var(--lb-mist);
+    --lb-ink: #0F2A2E;
+    --lb-mark: var(--lb-teal);
+  }
+  .lb-draw {
+    animation: lb-draw 2.6s ease-in-out infinite;
+  }
+  .lb-ring {
+    animation: lb-ring 2.6s ease-in-out infinite;
+  }
+  .lb-pop {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: lb-pop 2.6s ease-in-out infinite;
+  }
+  .lb-text i {
+    font-style: normal;
+    animation: lb-dot 1.2s infinite;
+  }
+  .lb-text i:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+  .lb-text i:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+
+  .lb-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    display: grid;
+    place-items: center;
+    background: var(--lb-bg);
+    opacity: 1;
+    transition: opacity 200ms ease;
+    animation: lb-overlay-in 200ms ease-out backwards;
+  }
+  .lb-overlay[data-hidden] {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lb-draw,
+    .lb-ring,
+    .lb-pop,
+    .lb-text i {
+      animation: none;
+    }
+    .lb-draw {
+      stroke-dashoffset: 0;
+    }
+    .lb-ring {
+      stroke-dasharray: 72 100;
+    }
+  }
+}
+
+@keyframes lb-draw {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  45%,
+  60% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes lb-ring {
+  0%,
+  38% {
+    stroke-dashoffset: 100;
+  }
+  55%,
+  62% {
+    stroke-dashoffset: 0;
+  }
+  92%,
+  100% {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes lb-pop {
+  0%,
+  30% {
+    transform: scale(0);
+  }
+  42% {
+    transform: scale(1.25);
+  }
+  50%,
+  62% {
+    transform: scale(1);
+  }
+  75%,
+  100% {
+    transform: scale(0);
+  }
+}
+@keyframes lb-dot {
+  0%,
+  20% {
+    opacity: 0;
+  }
+  40%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes lb-overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Page titles (PageHero, login, the booking-created summary): Bricolage Grotesque 800 with
+   -0.02em tracking (brand kit). Section headings get Bricolage 700 / -0.02em from the theme's
+   heading tokens. In the utilities layer so it wins over Astryx Heading styles. */
 @layer utilities {
   /* Sticky bulk-action bar: the theme's dark-mode "med" elevation (up to 50% black plus a
      bright inner outline) reads too heavy on Mirage, so dark mode gets a soft lift instead.
@@ -93,12 +269,44 @@
     color: var(--color-text-error);
   }
 
+  /* The "Lodgebit" wordmark beside the mark in the top bar (TopNavHeading takes a plain
+     string): Figtree 800, -0.02em, in the mark colour (teal on light, band on dark). */
+  .astryx-top-nav-heading,
+  .astryx-top-nav-heading * {
+    font-family: var(--font-figtree), Figtree, sans-serif;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--lb-mark);
+  }
+
+  .ui-enter {
+    animation: ui-enter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .ui-fade {
+    animation: ui-fade 200ms ease-out both;
+  }
+
+  /* Reduced motion: every animation and transition finishes at once. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after,
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
   .font-display {
-    font-family: var(--font-display), var(--font-gabarito), system-ui, sans-serif;
+    font-family: var(--font-display), var(--font-figtree), system-ui, sans-serif;
     font-style: normal;
-    font-weight: 600;
+    font-weight: 800;
     font-optical-sizing: auto;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.02em;
     line-height: 1.08;
   }
 }
@@ -113,19 +321,141 @@
   --brand-mirage-700: #1E2F38;
   --brand-mirage-600: #22353F;
   --brand-mirage-500: #34505E;
-  --brand-deep-sea-green: #075056;
-  --brand-wild-sand: #E4EEF0;
-  --brand-blaze-orange: #FF5B04;
+  --brand-deep-sea-green: var(--lb-teal);
+  --brand-wild-sand: var(--lb-mist);
+  --brand-blaze-orange: var(--lb-orange);
+
+  /* Lodgebit brand kit (T5 "short-stay timer" mark). The --brand-* names above alias these.
+     --lb-mark is the house stroke of the mark: teal on light, band on dark. */
+  --lb-teal: #0B4D52;
+  --lb-orange: #FF5F00;
+  --lb-mist: #E4EDF0;
+  --lb-ink: #0F2A2E;
+  --lb-band: #BFE0E2;
+  --lb-bg: var(--lb-mist);
+  --lb-mark: var(--lb-teal);
 
   /* Height of the phone tab bar (AdminShell MobileTabBar): 56px items + 1px top border + the
      home-indicator inset. Things fixed above the tab bar sit at this bottom offset. */
   --phone-tab-bar-height: calc(3.5rem + 1px + env(safe-area-inset-bottom));
 }
 
+/* Brand kit, dark mode: page background, ink and the mark's house stroke. */
+:is(.dark, [data-theme="dark"]) {
+  --lb-bg: #172429;
+  --lb-ink: #E6EEF0;
+  --lb-mark: var(--lb-band);
+}
+
 /* The guest-facing site is always light (the nested Astryx <Theme mode="light"> handles
    Astryx tokens; this keeps the native color scheme light too). */
 .theme-light {
   color-scheme: light;
+  /* Pin the brand kit to its light values even when <html> carries the admin's .dark. */
+  --lb-bg: var(--lb-mist);
+  --lb-ink: #0F2A2E;
+  --lb-mark: var(--lb-teal);
+}
+
+/* Guest site (src/app/(public)/**, src/components/public/**). Light only. Tokens on top of
+   the brand kit: --pub-paper is the page (a paler mist), cards use the theme's card token,
+   --pub-on-photo is the near-white for text over photos and the photo viewer, --pub-shadow
+   is the ink as an RGB triple for tinted shadows and scrims (rgb(var(--pub-shadow) / a)).
+   Shape rule: big panels 28-32px, photos 20px, day cells 12px, every button and chip a pill. */
+.pub-site {
+  --pub-paper: color-mix(in oklab, var(--lb-mist) 42%, #fbfdfd);
+  --pub-on-photo: #f5f9fa;
+  --pub-shadow: 15 42 46;
+  --pub-glass: color-mix(in oklab, var(--pub-paper) 82%, transparent);
+  --pub-line-strong: color-mix(in oklab, var(--lb-ink) 18%, transparent);
+  --pub-teal-hover: color-mix(in oklab, var(--lb-teal) 86%, white);
+  --pub-open: color-mix(in oklab, var(--color-accent-muted) 70%, var(--pub-paper));
+  --pub-hatch: repeating-linear-gradient(
+    -45deg,
+    color-mix(in oklab, var(--lb-ink) 9%, transparent) 0 2px,
+    transparent 2px 6px
+  );
+  background: var(--pub-paper);
+  color: var(--color-text-primary);
+}
+
+@layer components {
+  /* Press feedback for guest-site buttons and links. */
+  .pub-press {
+    transition-property: transform, background-color, border-color, color, opacity;
+    transition-duration: 200ms;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .pub-press:active {
+    transform: scale(0.97);
+  }
+  .pub-press:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  /* Availability day cells and their legend swatches (AvailabilityCalendar). */
+  .pub-day[data-state="open"] {
+    background: var(--pub-open);
+  }
+  .pub-day[data-state="partial"] {
+    background:
+      linear-gradient(135deg, var(--pub-open) 50%, transparent 50%),
+      var(--pub-hatch),
+      var(--color-background-muted);
+  }
+  .pub-day[data-state="full"] {
+    background: var(--pub-hatch), var(--color-background-muted);
+    color: var(--color-text-secondary);
+  }
+  .pub-day[data-state="past"] {
+    color: color-mix(in oklab, var(--color-text-secondary) 45%, transparent);
+  }
+
+  /* Hero photo: a slow settle on first paint. */
+  .pub-hero-photo {
+    animation: pub-settle 1.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .pub-rise {
+    animation: pub-rise 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: var(--reveal-delay, 0ms);
+  }
+
+  /* Scroll reveal (RevealObserver): hidden only when scripting is on, so no-JS still shows. */
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    [data-reveal] {
+      opacity: 0;
+      transform: translateY(18px);
+      transition:
+        opacity 700ms cubic-bezier(0.16, 1, 0.3, 1),
+        transform 700ms cubic-bezier(0.16, 1, 0.3, 1);
+      transition-delay: var(--reveal-delay, 0ms);
+    }
+    [data-reveal][data-shown] {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@keyframes pub-settle {
+  from {
+    transform: scale(1.06);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes pub-rise {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* react-big-calendar, restyled onto Astryx tokens */
@@ -286,4 +616,43 @@
 .pace .pace-progress {
   @apply fixed top-0 w-full h-0.5 right-full;
   background: var(--color-accent);
+}
+
+/*
+ * Account preferences (src/lib/preferences.ts, PreferencesProvider). The provider and the
+ * root layout's head script set these attributes on <html>, on /admin only.
+ *
+ * Text size: one multiplier for every Astryx type role. The theme derives each font-size
+ * token from its --_dynamic-type-* role (default 1), and each size is capped by the next one
+ * up, so scaling every role by the same factor keeps the whole type ramp in proportion.
+ */
+html[data-text-size="small"] { --lb-text-scale: 0.9; }
+html[data-text-size="large"] { --lb-text-scale: 1.125; }
+html[data-text-size="xlarge"] { --lb-text-scale: 1.25; }
+html[data-text-size]:not([data-text-size="default"]) {
+  --_dynamic-type-large-title: var(--lb-text-scale);
+  --_dynamic-type-title1: var(--lb-text-scale);
+  --_dynamic-type-title2: var(--lb-text-scale);
+  --_dynamic-type-title3: var(--lb-text-scale);
+  --_dynamic-type-body: var(--lb-text-scale);
+  --_dynamic-type-footnote: var(--lb-text-scale);
+  --_dynamic-type-caption1: var(--lb-text-scale);
+  --_dynamic-type-caption2: var(--lb-text-scale);
+}
+
+/*
+ * Page background: the admin frame (AppShell, its header and side nav) around the content
+ * panel. Each preset is light-dark() so it follows the color mode. Unlayered on purpose: the
+ * theme paints the dark frame with layered part styles, and this choice must win over them.
+ * Keep the values in sync with PAGE_BACKGROUND_PRESETS (the account page swatches).
+ */
+html[data-page-bg="sand"] { --lb-page-bg: light-dark(#F0EBE3, #1A1713); }
+html[data-page-bg="sage"] { --lb-page-bg: light-dark(#E3ECE4, #111A14); }
+html[data-page-bg="dusk"] { --lb-page-bg: light-dark(#E7E5F0, #15141D); }
+html[data-page-bg="blush"] { --lb-page-bg: light-dark(#F2E6E5, #1C1415); }
+html[data-page-bg="slate"] { --lb-page-bg: light-dark(#E8E9EB, #131518); }
+html[data-page-bg]:not([data-page-bg="default"])
+  :is(.astryx-app-shell, .astryx-app-shell-header, .astryx-app-shell-sidenav)[data-variant="elevated"] {
+  --color-background-body: var(--lb-page-bg);
+  background-color: var(--lb-page-bg);
 }

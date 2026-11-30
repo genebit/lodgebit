@@ -12,6 +12,7 @@ import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { Token } from "@astryxdesign/core/Token";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { useToast } from "@astryxdesign/core/Toast";
 import type { ResidenceAmenity } from "@/types";
 
@@ -25,6 +26,8 @@ export default function AmenitiesManager({ residenceId, initialAmenities }: Amen
   const [loading, setLoading] = useState(false);
   const [inputValue, setInputValue] = useState("");
   const [removingIds, setRemovingIds] = useState<Set<string>>(new Set());
+  // The amenity waiting for the remove confirmation.
+  const [confirming, setConfirming] = useState<ResidenceAmenity | null>(null);
   const showToast = useToast();
 
   async function handleAdd() {
@@ -97,7 +100,7 @@ export default function AmenitiesManager({ residenceId, initialAmenities }: Amen
               label={a.name}
               size="lg"
               isDisabled={removingIds.has(a.id)}
-              onRemove={() => handleDelete(a.id)}
+              onRemove={() => setConfirming(a)}
             />
           ))}
           {loading && <Skeleton width={112} height={32} radius="rounded" />}
@@ -105,6 +108,17 @@ export default function AmenitiesManager({ residenceId, initialAmenities }: Amen
       ) : (
         <Text color="secondary">No amenities added yet.</Text>
       )}
+      <AlertDialog
+        isOpen={confirming !== null}
+        onOpenChange={(open) => !open && setConfirming(null)}
+        title={`Remove "${confirming?.name ?? ""}"?`}
+        description="It disappears from this residence's public page. You can add it again later."
+        actionLabel="Remove amenity"
+        onAction={() => {
+          if (confirming) void handleDelete(confirming.id);
+          setConfirming(null);
+        }}
+      />
     </div>
   );
 }

@@ -22,6 +22,46 @@ describe('admin components', { session: 'admin' }, () => {
     await expect(screen.getByRole('menuitem', { name: 'Sign Out' })).toBeVisible();
   });
 
+  test('links to the public site from the top bar', async ({ app, screen }) => {
+    await app.open('/admin/dashboard');
+
+    const link = screen.getByRole('link', { name: 'View public site' });
+
+    await expect(link).toHaveAttribute('href', 'http://localhost:3000/');
+    await expect(link).toHaveAttribute('target', '_blank');
+  });
+
+  test('copies the public site link from the top bar', async ({ app, screen, browser }) => {
+    // Headless Chromium denies clipboard writes; record what the app writes instead.
+    await browser.addInitScript(() => {
+      const w = window as unknown as { __copied?: string };
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async (text: string) => { w.__copied = text; } },
+      });
+    });
+    await app.open('/admin/dashboard');
+
+    await screen.getByRole('button', { name: 'Copy public site link' }).tap();
+
+    await expect(screen.getByRole('button', { name: 'Link copied' })).toBeVisible();
+    await expect(screen.getByText('Public site link copied').first()).toBeVisible();
+    const copied = await browser.evaluate(() => (window as unknown as { __copied?: string }).__copied ?? '');
+    expect(copied).toBe('http://localhost:3000/');
+  });
+
+  test('links to the public site from the side nav preview card', async ({ app, screen, browser }) => {
+    // The side nav is inline from md; on phones it lives in the closed drawer.
+    await browser.setViewport({ width: 1280, height: 800 });
+    await app.open('/admin/dashboard');
+
+    const card = screen.getByRole('link', { name: /^Open public site/ });
+
+    await expect(card).toHaveAttribute('href', 'http://localhost:3000/');
+    await expect(card).toHaveAttribute('target', '_blank');
+    await expect(browser.locator('iframe[title="Public site preview"]')).toHaveAttribute('src', 'http://localhost:3000/');
+  });
+
   test('shows the bulk-action bar after selecting all bookings', async ({ app, screen }) => {
     await app.open('/admin/bookings');
 
@@ -151,5 +191,24 @@ describe('dashboard share performance', { session: 'admin' }, () => {
 
     await screen.getByRole('button', { name: /Close/ }).tap();
     await expect(dialog).toBeHidden();
+  });
+});
+
+describe('delete confirmation', { session: 'admin' }, () => {
+  // Read-only: the dialog is cancelled, so nothing is deleted.
+  test('asks before deleting selected bookings, and Cancel keeps them', async ({ app, screen }) => {
+    await app.open('/admin/bookings');
+    await screen.getByRole('checkbox', { name: 'Select all' }).tap();
+    const selected = screen.getByText(/\d+ selected/);
+    await expect(selected).toBeVisible();
+
+    await screen.getByRole('button', { name: 'Delete', exact: true }).tap();
+    const dialog = screen.getByRole('alertdialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText(/^Delete \d+ bookings?\?$/)).toBeVisible();
+
+    await dialog.getByRole('button', { name: 'Cancel' }).tap();
+    await expect(dialog).toBeHidden();
+    await expect(selected).toBeVisible();
   });
 });

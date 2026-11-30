@@ -8,7 +8,7 @@ export const lodgebitPaletteRefs = {
     dark: {0: '#000000', 5: '#0b1114', 35: '#48545b', 65: '#93a0a7', 75: '#b1bac0', 80: '#c0c8cc', 95: '#eff1f2', 100: '#ffffff'},
   },
   accent: {
-    light: {30: '#075056'},
-    dark: {75: '#72c9d2'},
+    light: {30: '#0b4d52'},
+    dark: {75: '#73c9d1'},
   },
 };

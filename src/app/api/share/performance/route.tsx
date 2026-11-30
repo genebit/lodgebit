@@ -28,28 +28,32 @@ const querySchema = z.object({
 const WIDTH = 1080;
 const HEIGHT = 1920;
 const CONTENT = 920;
-const MIRAGE = "#16232A";
-const WILD_SAND = "#E4EEF0";
-const DEEP_SEA_GREEN = "#075056";
-const BLAZE_ORANGE = "#FF5B04";
+// Brand kit colours (globals.css --lb-*): the image is always the dark version.
+const MIRAGE = "#172429";
+const WILD_SAND = "#E6EEF0";
+const DEEP_SEA_GREEN = "#0B4D52";
+const BLAZE_ORANGE = "#FF5F00";
+const BAND = "#BFE0E2";
 
-type FontEntry = { name: string; data: Buffer; weight: 400 | 600 | 700; style: "normal" | "italic" };
+type FontEntry = { name: string; data: Buffer; weight: 400 | 700 | 800; style: "normal" | "italic" };
 let fontsPromise: Promise<FontEntry[]> | null = null;
 
 /** Brand fonts, read once per server instance. Geist is last: it carries the ₱ sign. */
 function loadFonts() {
   fontsPromise ??= (async () => {
     const dir = join(process.cwd(), "src/assets/fonts");
-    const [regular, bold, display, geist] = await Promise.all([
-      readFile(join(dir, "Gabarito-Regular.ttf")),
-      readFile(join(dir, "Gabarito-Bold.ttf")),
-      readFile(join(dir, "BricolageGrotesque-SemiBold.ttf")),
+    const [regular, bold, extraBold, display, geist] = await Promise.all([
+      readFile(join(dir, "Figtree-Regular.ttf")),
+      readFile(join(dir, "Figtree-Bold.ttf")),
+      readFile(join(dir, "Figtree-ExtraBold.ttf")),
+      readFile(join(dir, "BricolageGrotesque-ExtraBold.ttf")),
       readFile(join(dir, "Geist-Regular.ttf")),
     ]);
     return [
-      { name: "Gabarito", data: regular, weight: 400, style: "normal" },
-      { name: "Gabarito", data: bold, weight: 700, style: "normal" },
-      { name: "Bricolage Grotesque", data: display, weight: 600, style: "normal" },
+      { name: "Figtree", data: regular, weight: 400, style: "normal" },
+      { name: "Figtree", data: bold, weight: 700, style: "normal" },
+      { name: "Figtree", data: extraBold, weight: 800, style: "normal" },
+      { name: "Bricolage Grotesque", data: display, weight: 800, style: "normal" },
       { name: "Geist", data: geist, weight: 400, style: "normal" },
     ];
   })();
@@ -98,7 +102,7 @@ function Trace({ series }: { series: number[] }) {
 function cellFill(fill: number): string {
   if (fill <= 0) return "rgba(228,238,240,0.08)";
   const alpha = 0.45 + 0.55 * fill;
-  return `rgba(255,91,4,${alpha.toFixed(2)})`;
+  return `rgba(255,95,0,${alpha.toFixed(2)})`;
 }
 
 const WEEKDAYS_SUN = ["S", "M", "T", "W", "T", "F", "S"];
@@ -204,7 +208,7 @@ function Stat({ label, value }: { label: string; value: string }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1, minWidth: 0 }}>
       <div style={{ display: "flex", fontSize: 30, color: WILD_SAND, opacity: 0.7 }}>{label}</div>
       <div style={{ display: "flex", fontSize: 96, fontWeight: 700, color: WILD_SAND, letterSpacing: -2, lineHeight: 1 }}>
-        {/* Gabarito has no ₱: draw just the sign in Geist so the digits stay bold Gabarito. */}
+        {/* Figtree has no ₱: draw just the sign in Geist so the digits stay bold Figtree. */}
         {value.startsWith("₱") ? (
           <>
             <span style={{ fontFamily: "Geist", fontWeight: 400, marginRight: 6 }}>₱</span>
@@ -251,7 +255,7 @@ export async function GET(req: NextRequest) {
         flexDirection: "column",
         position: "relative",
         backgroundColor: MIRAGE,
-        fontFamily: "Gabarito",
+        fontFamily: "Figtree",
         color: WILD_SAND,
       }}
     >
@@ -280,11 +284,22 @@ export async function GET(req: NextRequest) {
           width: WIDTH,
           height: photoHeight,
           display: "flex",
-          backgroundImage: `linear-gradient(180deg, rgba(22,35,42,0.2) 0%, rgba(22,35,42,0.55) 40%, ${MIRAGE} 88%)`,
+          backgroundImage: `linear-gradient(180deg, rgba(23,36,41,0.2) 0%, rgba(23,36,41,0.55) 40%, ${MIRAGE} 88%)`,
         }}
       />
 
-      <div style={{ display: "flex", position: "absolute", top: 88, left: 80, fontSize: 40, fontWeight: 700 }}>Lodgebit</div>
+      {/* Logo: the brand mark (house in band, orange timer ring) beside the wordmark. */}
+      <div style={{ display: "flex", alignItems: "center", gap: 16, position: "absolute", top: 84, left: 80 }}>
+        <svg width={55} height={48} viewBox="14 22 92 80" fill="none" strokeLinecap="round" strokeLinejoin="round">
+          <path
+            d="M18 98 H102 M30 98 V56 L60 28 L90 56 V98 M53 98 V84 a7 7 0 0 1 14 0 V98"
+            stroke={BAND}
+            strokeWidth="7"
+          />
+          <circle cx="60" cy="56" r="7" stroke={BLAZE_ORANGE} strokeWidth="4" strokeDasharray="31.67 12.31" transform="rotate(-90 60 56)" />
+        </svg>
+        <div style={{ display: "flex", fontSize: 44, fontWeight: 800, letterSpacing: -0.9 }}>Lodgebit</div>
+      </div>
 
       <div
         style={{
@@ -303,7 +318,8 @@ export async function GET(req: NextRequest) {
             style={{
               display: "flex",
               fontFamily: "Bricolage Grotesque",
-              letterSpacing: -3,
+              fontWeight: 800,
+              letterSpacing: -2,
               fontSize: 100,
               lineHeight: 1.1,
               paddingBottom: 8,
