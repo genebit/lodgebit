@@ -87,7 +87,15 @@ function Calendar({
             : "[&>svg]:text-muted-foreground flex h-8 items-center gap-1 rounded-md pl-2 pr-1 text-sm [&>svg]:size-3.5",
           defaultClassNames.caption_label
         ),
-        table: "w-full border-collapse",
+        // The grid is a <table> whose rows are flex boxes. WebKit (Safari, iOS PWAs) sizes a
+        // display:table flex item from its table-model height, which ignores flex rows, so the
+        // month box came out shorter than its weeks and later weeks spilled over the legend.
+        // Plain blocks size from their content in every engine. (v9's key is month_grid; the
+        // old `table` key is ignored.)
+        month_grid: cn(
+          "block w-full border-collapse [&>tbody]:block [&>thead]:block",
+          defaultClassNames.month_grid
+        ),
         weekdays: cn("flex", defaultClassNames.weekdays),
         weekday: cn(
           "text-muted-foreground flex-1 select-none rounded-md text-[0.8rem] font-normal",

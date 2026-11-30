@@ -52,6 +52,10 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
+  // Lets env(safe-area-inset-*) report the iPhone home-indicator and rounded-corner insets
+  // (they are 0 without it). The phone tab bar, the sticky booking action bar, the content's
+  // bottom padding and Astryx bottom sheets all pad by env(safe-area-inset-bottom).
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
