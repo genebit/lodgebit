@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Calendar as ShadcnCalendar } from "@/components/ui/calendar";
 import { Calendar as BigCalendar, dateFnsLocalizer, type Event } from "react-big-calendar";
-import { format, parse, startOfWeek, getDay, eachDayOfInterval, parseISO, startOfDay, addMonths } from "date-fns";
+import { format, parse, startOfWeek, getDay, eachDayOfInterval, parseISO, startOfDay, addMonths, subDays } from "date-fns";
 import { enUS } from "date-fns/locale";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import "react-big-calendar/lib/css/react-big-calendar.css";
@@ -31,12 +31,13 @@ export default function AvailabilityCalendar({ bookings }: AvailabilityCalendarP
     unitName: b.unit_name,
   }));
 
+  // Booked nights: check-in up to the day before check-out. The check-out day itself is free
+  // (the guest leaves that morning), so the next guest can arrive on it.
   const bookedDates: Date[] = bookings.flatMap((b) => {
     try {
-      return eachDayOfInterval({
-        start: startOfDay(parseISO(b.check_in)),
-        end: startOfDay(parseISO(b.check_out)),
-      });
+      const start = startOfDay(parseISO(b.check_in));
+      const lastNight = subDays(startOfDay(parseISO(b.check_out)), 1);
+      return lastNight < start ? [] : eachDayOfInterval({ start, end: lastNight });
     } catch {
       return [];
     }

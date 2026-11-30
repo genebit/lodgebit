@@ -48,10 +48,22 @@ export function overlapsBooked(start: string, end: string, nights: Set<string>):
 }
 
 /**
- * Whether a day can be neither a check-in (its night is booked) nor a check-out (the night
- * before it is booked): the inside of an existing stay. Only these days are disabled on the
- * calendar; a stay's first and last day stay pickable as a check-out and a check-in.
+ * Whether a day can be picked on the stay calendar, by the step of the pick.
+ * - No check-in picked yet (`anchor` null): the day must be a free night (a check-in).
+ *   Another guest's check-out day is fine; their stay ends that morning.
+ * - Check-in picked (`anchor`): the anchor itself (picking it again cancels), or a check-out
+ *   that keeps every night of the stay free: after the anchor up to the morning of the next
+ *   booked night, or, for a reverse pick (the calendar swaps the two), back to the night
+ *   after the previous booked night.
  */
-export function isInsideBookedStay(ymd: string, nights: Set<string>): boolean {
-  return nights.has(ymd) && nights.has(addDays(ymd, -1));
+export function isSelectableStayDay(ymd: string, nights: Set<string>, anchor: string | null): boolean {
+  if (nights.size === 0) return true;
+  if (anchor === null) return !nights.has(ymd);
+  if (ymd === anchor) return true;
+  if (ymd > anchor) {
+    for (let day = anchor; day < ymd; day = addDays(day, 1)) if (nights.has(day)) return false;
+    return true;
+  }
+  for (let day = ymd; day < anchor; day = addDays(day, 1)) if (nights.has(day)) return false;
+  return true;
 }
