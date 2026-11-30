@@ -9,6 +9,7 @@ import { LayerProvider } from "@astryxdesign/core/Layer";
 import { themes, defaultThemeSlug } from "@/astryx-themes";
 import { ThemeContextProvider, useTheme } from "@/lib/theme";
 import RippleEffect from "@/components/RippleEffect";
+import type { ResolvedTheme } from "@/lib/theme-cookie";
 
 /** Feeds the app's light/dark choice (src/lib/theme.tsx) into the Astryx root Theme. */
 function AstryxTheme({ children }: { children: React.ReactNode }) {
@@ -22,7 +23,14 @@ function AstryxTheme({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function Providers({ children }: { children: React.ReactNode }) {
+export default function Providers({
+  serverTheme,
+  children,
+}: {
+  /** The light/dark mode to server-render (the lb-theme cookie, read by the root layout). */
+  serverTheme: ResolvedTheme;
+  children: React.ReactNode;
+}) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -33,7 +41,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <ThemeContextProvider>
+    <ThemeContextProvider serverTheme={serverTheme}>
       <AstryxTheme>
         <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
         <RippleEffect />

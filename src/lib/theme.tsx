@@ -3,6 +3,7 @@
 import { createContext, useContext, useLayoutEffect, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { usePathname } from "next/navigation";
+import { saveThemeCookie, type ResolvedTheme } from "@/lib/theme-cookie";
 
 type Theme = "light" | "dark";
 /** What the admin chose; "system" follows `prefers-color-scheme`. */
@@ -37,8 +38,10 @@ function resolve(preference: ThemePreference, systemIsDark: boolean): Theme {
 }
 
 // The stored preference and the system mode are external stores: read with
-// useSyncExternalStore, so hydration uses the server snapshot ("dark", not ready) and the
-// client then re-renders with the real values, with no setState inside an effect.
+// useSyncExternalStore, so hydration uses the server snapshot (the mode from the lb-theme
+// cookie, src/lib/theme-cookie.ts) and the client then re-renders with the real values, with
+// no setState inside an effect. The cookie keeps the server render and the client in the same
+// mode, so nothing flips after the preloader fades.
 const STORAGE_KEY = "theme";
 const storeListeners = new Set<() => void>();
 
@@ -72,20 +75,28 @@ const noopSubscribe = () => () => {};
 /** Routes that are always light, whatever the saved preference (the preference is kept). */
 const ALWAYS_LIGHT = ["/admin/login"];
 
-export function ThemeContextProvider({ children }: { children: React.ReactNode }) {
-  const preference = useSyncExternalStore(subscribeStored, readStored, () => "dark" as const);
+export function ThemeContextProvider({
+  serverTheme,
+  children,
+}: {
+  /** The resolved mode the server renders (the lb-theme cookie, read by the root layout). */
+  serverTheme: ResolvedTheme;
+  children: React.ReactNode;
+}) {
+  const preference = useSyncExternalStore(subscribeStored, readStored, () => serverTheme);
   const systemIsDark = useSyncExternalStore(
     subscribeSystem,
     () => window.matchMedia(SYSTEM_DARK).matches,
     () => false,
   );
   // False during hydration: the head script already set the right class, and the server
-  // snapshot ("dark") must not overwrite it on the first commit.
+  // snapshot must not overwrite it on the first commit.
   const isReady = useSyncExternalStore(noopSubscribe, () => true, () => false);
   // usePathname also works during SSR, so the server renders these routes light too.
   const pathname = usePathname();
   const forcedLight = ALWAYS_LIGHT.some((p) => pathname?.startsWith(p));
-  const theme = forcedLight ? "light" : resolve(preference, systemIsDark);
+  const chosenTheme = resolve(preference, systemIsDark);
+  const theme = forcedLight ? "light" : chosenTheme;
 
   // Layout effect, so the class lands inside flushSync (and so inside the view transition).
   // data-theme is kept in step because the root layout's head script sets it before paint.
@@ -94,6 +105,11 @@ export function ThemeContextProvider({ children }: { children: React.ReactNode }
     document.documentElement.classList.toggle("dark", theme === "dark");
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme, isReady]);
+
+  // Mirror the chosen mode (not the login page's forced light) for the next server render.
+  useLayoutEffect(() => {
+    if (isReady) saveThemeCookie(chosenTheme);
+  }, [chosenTheme, isReady]);
 
   function applyPreference(next: ThemePreference) {
     writeStored(next);
