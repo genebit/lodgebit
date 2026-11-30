@@ -3,58 +3,37 @@
 **Lodgebit** is a booking management platform for transient homes, built with Next.js 16. One admin panel manages many residences, and each residence gets its own public page where guests can see units, open dates and the location, then message to book. Prices are in PHP (₱).
 
 <p align="center">
-  <img src="public/images/snapshots/dashboard.webp" alt="Lodgebit admin dashboard" width="100%" />
+  <img src="public/images/login/dashboard.webp" alt="Lodgebit admin dashboard" width="100%" />
 </p>
 
 <details>
 <summary><strong>System Snapshots</strong></summary>
 <br>
 
-**Sign in.** Credentials or Google, beside a showcase of the admin.
-
-<img src="public/images/snapshots/login.webp" alt="Admin sign-in page" width="100%" />
+These are the screens shown in the login page's showcase (`public/images/login/`).
 
 **Calendar.** Every stay across your residences, colored by status.
 
-<img src="public/images/snapshots/calendar.webp" alt="Booking calendar" width="100%" />
+<img src="public/images/login/calendar.webp" alt="Booking calendar" width="100%" />
 
 **Bookings.** Searchable, filterable by status, with bulk actions.
 
-<img src="public/images/snapshots/bookings.webp" alt="Bookings list" width="100%" />
+<img src="public/images/login/bookings.webp" alt="Bookings list" width="100%" />
 
 **New booking.** A three-step form (guest, stay, payment) that a contract scan can fill in.
 
-<img src="public/images/snapshots/new-booking.webp" alt="New booking form" width="100%" />
-
-**Scan contracts.** Read booking details from a photo of a signed contract.
-
-<img src="public/images/snapshots/ocr.webp" alt="Contract scanning" width="100%" />
+<img src="public/images/login/new-booking.webp" alt="New booking form" width="100%" />
 
 **Units and residences.**
 
-<img src="public/images/snapshots/units.webp" alt="Units" width="100%" />
-<img src="public/images/snapshots/residences.webp" alt="Residences" width="100%" />
+<img src="public/images/login/units.webp" alt="Units" width="100%" />
+<img src="public/images/login/residences.webp" alt="Residences" width="100%" />
 
-**Booking logs.** An audit trail of every booking change.
-
-<img src="public/images/snapshots/logs.webp" alt="Booking logs" width="100%" />
-
-**Dark mode and account preferences.** Avatar, theme, text size and frame color, per admin.
-
-<img src="public/images/snapshots/dashboard-dark.webp" alt="Dashboard in dark mode" width="100%" />
-<img src="public/images/snapshots/account-dark.webp" alt="Account preferences" width="100%" />
-
-**Guest site.** The residence directory and a residence page.
-
-<img src="public/images/snapshots/public-directory.webp" alt="Public residence directory" width="100%" />
-<img src="public/images/snapshots/public-residence.webp" alt="Public residence page" width="100%" />
-
-**On a phone.** The admin uses a bottom tab bar; the guest site is built for phones first.
+**On a tablet and a phone.**
 
 <p>
-  <img src="public/images/snapshots/phone-dashboard.webp" alt="Dashboard on a phone" width="32%" />
-  <img src="public/images/snapshots/phone-bookings.webp" alt="Bookings on a phone" width="32%" />
-  <img src="public/images/snapshots/phone-public-residence.webp" alt="Residence page on a phone" width="32%" />
+  <img src="public/images/login/tablet-calendar.webp" alt="Calendar on a tablet" width="60%" />
+  <img src="public/images/login/phone-bookings.webp" alt="Bookings on a phone" width="30%" />
 </p>
 
 </details>
@@ -273,17 +252,16 @@ Admin panel: [http://localhost:3000/admin](http://localhost:3000/admin)
 | `pnpm exec tsc --noEmit` | Typecheck |
 | `pnpm test:e2e` | End-to-end tests (`tests/*.e2e.ts`); admin tests need the test account's credentials in `.env.e2e.local` |
 | `node scripts/generate-brand-icons.mjs` | Regenerate the favicon and app icon exports from `src/assets/icons` |
-| `node scripts/capture-readme-snapshots.mjs` | Recapture the README snapshots from a running app (see below) |
+| `node scripts/capture-login-screens.mjs` | Recapture the login page showcase screens, which the README also shows (see below) |
 
 ### Updating the snapshots
 
-The snapshots in `public/images/snapshots/` (and the login page showcase in `public/images/login/`) are captured from the running app. Guest names, contacts and admin names are replaced with made-up ones before each capture.
+The README reuses the login page showcase screens in `public/images/login/`. They are captured from the running app, with guest names and contacts replaced by made-up ones.
 
 ```bash
 pnpm dev   # in another terminal
 set -a; . ./.env.e2e.local; set +a
-node scripts/capture-readme-snapshots.mjs   # README
-node scripts/capture-login-screens.mjs      # login page showcase
+node scripts/capture-login-screens.mjs
 ```
 
 Review the images before committing them.
