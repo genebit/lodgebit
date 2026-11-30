@@ -3,40 +3,8 @@
 **Lodgebit** is a booking management platform for transient homes, built with Next.js 16. One admin panel manages many residences, and each residence gets its own public page where guests can see units, open dates and the location, then message to book. Prices are in PHP (₱).
 
 <p align="center">
-  <img src="public/images/login/dashboard.webp" alt="Lodgebit admin dashboard" width="100%" />
+  <img src="public/images/login/showcase.webp" alt="Lodgebit admin screens on a laptop, a tablet and a phone" width="100%" />
 </p>
-
-<details>
-<summary><strong>System Snapshots</strong></summary>
-<br>
-
-These are the screens shown in the login page's showcase (`public/images/login/`).
-
-**Calendar.** Every stay across your residences, colored by status.
-
-<img src="public/images/login/calendar.webp" alt="Booking calendar" width="100%" />
-
-**Bookings.** Searchable, filterable by status, with bulk actions.
-
-<img src="public/images/login/bookings.webp" alt="Bookings list" width="100%" />
-
-**New booking.** A three-step form (guest, stay, payment) that a contract scan can fill in.
-
-<img src="public/images/login/new-booking.webp" alt="New booking form" width="100%" />
-
-**Units and residences.**
-
-<img src="public/images/login/units.webp" alt="Units" width="100%" />
-<img src="public/images/login/residences.webp" alt="Residences" width="100%" />
-
-**On a tablet and a phone.**
-
-<p>
-  <img src="public/images/login/tablet-calendar.webp" alt="Calendar on a tablet" width="60%" />
-  <img src="public/images/login/phone-bookings.webp" alt="Bookings on a phone" width="30%" />
-</p>
-
-</details>
 
 ---
 
@@ -252,11 +220,11 @@ Admin panel: [http://localhost:3000/admin](http://localhost:3000/admin)
 | `pnpm exec tsc --noEmit` | Typecheck |
 | `pnpm test:e2e` | End-to-end tests (`tests/*.e2e.ts`); admin tests need the test account's credentials in `.env.e2e.local` |
 | `node scripts/generate-brand-icons.mjs` | Regenerate the favicon and app icon exports from `src/assets/icons` |
-| `node scripts/capture-login-screens.mjs` | Recapture the login page showcase screens, which the README also shows (see below) |
+| `node scripts/capture-login-screens.mjs` | Recapture the login page showcase screens (see below) |
 
-### Updating the snapshots
+### Updating the illustration
 
-The README reuses the login page showcase screens in `public/images/login/`. They are captured from the running app, with guest names and contacts replaced by made-up ones.
+The README image (`public/images/login/showcase.webp`) is a screenshot of the login page's showcase, which is built from the screens in `public/images/login/`. Those screens are captured from the running app, with guest names and contacts replaced by made-up ones:
 
 ```bash
 pnpm dev   # in another terminal
@@ -264,7 +232,7 @@ set -a; . ./.env.e2e.local; set +a
 node scripts/capture-login-screens.mjs
 ```
 
-Review the images before committing them.
+Then take a fresh screenshot of the showcase on `/admin/login` for the README. Review the images before committing them.
 
 ---
 
