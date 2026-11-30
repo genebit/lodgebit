@@ -1,24 +1,61 @@
 # Lodgebit
 
-**Lodgebit** is a multi-residence transient booking management platform built with Next.js 16. Each residence gets its own public-facing website while sharing a single admin panel.
+**Lodgebit** is a booking management platform for transient homes, built with Next.js 16. One admin panel manages many residences, and each residence gets its own public page where guests can see units, open dates and the location, then message to book. Prices are in PHP (₱).
 
 <p align="center">
-  <img src="public/images/illustration/lodgebit-illustration.png" alt="Lodgebit Admin Dashboard" width="100%" />
+  <img src="public/images/snapshots/dashboard.webp" alt="Lodgebit admin dashboard" width="100%" />
 </p>
 
 <details>
 <summary><strong>System Snapshots</strong></summary>
 <br>
 
-<img src="public/images/snapshots/1.png" alt="1" width="100%" />
-<img src="public/images/snapshots/2.png" alt="2" width="100%" />
-<img src="public/images/snapshots/3.png" alt="3" width="100%" />
-<img src="public/images/snapshots/4.png" alt="4" width="100%" />
-<img src="public/images/snapshots/5.png" alt="5" width="100%" />
-<img src="public/images/snapshots/6.png" alt="6" width="100%" />
-<img src="public/images/snapshots/7.png" alt="7" width="100%" />
-<img src="public/images/snapshots/8.png" alt="8" width="100%" />
-<img src="public/images/snapshots/9.png" alt="9" width="100%" />
+**Sign in.** Credentials or Google, beside a showcase of the admin.
+
+<img src="public/images/snapshots/login.webp" alt="Admin sign-in page" width="100%" />
+
+**Calendar.** Every stay across your residences, colored by status.
+
+<img src="public/images/snapshots/calendar.webp" alt="Booking calendar" width="100%" />
+
+**Bookings.** Searchable, filterable by status, with bulk actions.
+
+<img src="public/images/snapshots/bookings.webp" alt="Bookings list" width="100%" />
+
+**New booking.** A three-step form (guest, stay, payment) that a contract scan can fill in.
+
+<img src="public/images/snapshots/new-booking.webp" alt="New booking form" width="100%" />
+
+**Scan contracts.** Read booking details from a photo of a signed contract.
+
+<img src="public/images/snapshots/ocr.webp" alt="Contract scanning" width="100%" />
+
+**Units and residences.**
+
+<img src="public/images/snapshots/units.webp" alt="Units" width="100%" />
+<img src="public/images/snapshots/residences.webp" alt="Residences" width="100%" />
+
+**Booking logs.** An audit trail of every booking change.
+
+<img src="public/images/snapshots/logs.webp" alt="Booking logs" width="100%" />
+
+**Dark mode and account preferences.** Avatar, theme, text size and frame color, per admin.
+
+<img src="public/images/snapshots/dashboard-dark.webp" alt="Dashboard in dark mode" width="100%" />
+<img src="public/images/snapshots/account-dark.webp" alt="Account preferences" width="100%" />
+
+**Guest site.** The residence directory and a residence page.
+
+<img src="public/images/snapshots/public-directory.webp" alt="Public residence directory" width="100%" />
+<img src="public/images/snapshots/public-residence.webp" alt="Public residence page" width="100%" />
+
+**On a phone.** The admin uses a bottom tab bar; the guest site is built for phones first.
+
+<p>
+  <img src="public/images/snapshots/phone-dashboard.webp" alt="Dashboard on a phone" width="32%" />
+  <img src="public/images/snapshots/phone-bookings.webp" alt="Bookings on a phone" width="32%" />
+  <img src="public/images/snapshots/phone-public-residence.webp" alt="Residence page on a phone" width="32%" />
+</p>
 
 </details>
 
@@ -26,15 +63,16 @@
 
 ## Features
 
-- **Multi-residence support** — manage multiple properties from one admin panel
-- **Dynamic public pages** — each residence gets a templated page at `/r/[slug]`
-- **Booking calendar** — month view with real-time availability for guests and admins
-- **Unit gallery** — bento-grid image gallery with lightbox per unit
-- **OCR contract scanning** — extract booking details from contract photos via Google Cloud Vision
-- **Facebook auto-posting** — post booking updates to a Facebook Page via Meta Graph API
-- **Dark mode** — system-aware, toggle in admin topbar
-- **PWA** — installable on mobile via `next-pwa`
-- **Google Sign-in** — OAuth login for admins (only pre-registered emails allowed)
+- **Multi-residence support:** manage multiple properties from one admin panel.
+- **Public pages:** a residence directory at `/` and a page per residence at `/r/[slug]`, with units, amenities, a night-based availability calendar, a photo gallery and the location.
+- **Dashboard:** revenue, bookings and occupancy by week, month, year or all time, with a button to hide amounts and a shareable performance story image.
+- **Booking calendar and list:** month views, status tabs, search, bulk status changes and soft deletes with an audit log.
+- **OCR contract scanning:** extract booking details from contract photos via Google Cloud Vision.
+- **Facebook posting:** post bookings to a residence's Facebook Page via the Meta Graph API.
+- **Account preferences:** each admin picks an avatar, light, dark or system theme, text size and frame color.
+- **Mobile first:** a phone layout with a bottom tab bar, and large touch targets throughout.
+- **PWA:** installable on phones via `next-pwa`.
+- **Google Sign-in:** OAuth login for admins (only pre-registered emails are allowed).
 
 ---
 
@@ -42,21 +80,24 @@
 
 <p align="left">
   <a href="https://go-skill-icons.vercel.app/">
-    <img src="https://go-skill-icons.vercel.app/api/icons?i=nextjs,react,typescript,tailwindcss,shadcn,supabase,postgresql,authjs,gcp,facebook,pwa,vercel" />
+    <img src="https://go-skill-icons.vercel.app/api/icons?i=nextjs,react,typescript,tailwindcss,supabase,postgresql,authjs,gcp,facebook,pwa,vercel" />
   </a>
 </p>
 
 | Layer | Technology |
 |-------|-----------|
-| Framework | Next.js 16.2 (App Router, Server Components) |
-| Auth | NextAuth v5 (Credentials + Google OAuth) |
+| Framework | Next.js 16.2 (App Router, Server Components), React 19.2 |
+| Auth | NextAuth v5 (Credentials + Google OAuth, JWT sessions) |
 | Database | Supabase (PostgreSQL) |
-| Storage | Supabase Storage (S3-compatible) |
-| UI | shadcn/ui + Tailwind CSS v4 |
-| Map | Leaflet (OpenStreetMap, no API key needed) |
+| Storage | Supabase Storage |
+| UI | Astryx design system (`@astryxdesign/core`) + Tailwind CSS v4 |
+| Fonts | Figtree (body), Bricolage Grotesque (headings) |
+| Charts and calendars | Recharts, react-big-calendar, react-day-picker |
+| Map | Leaflet with OpenStreetMap (admin), Google Maps embed (public) |
 | PWA | next-pwa |
 | OCR | Google Cloud Vision API |
 | Social | Meta Graph API |
+| Tests | e2e (Playwright-based end-to-end runner) |
 
 ---
 
@@ -64,10 +105,12 @@
 
 ### 1. Clone and install
 
+The project uses **pnpm**.
+
 ```bash
 git clone <repo-url>
 cd lodgebit
-npm install
+pnpm install
 ```
 
 ### 2. Environment variables
@@ -83,18 +126,18 @@ cp .env.example .env.local
 | `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon/public key |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key (server-only) |
-| `AUTH_SECRET` | Random secret for NextAuth JWT — generate with `openssl rand -base64 32` |
+| `AUTH_SECRET` | Random secret for NextAuth JWT; generate with `openssl rand -base64 32` |
 | `AUTH_URL` | Full base URL (e.g. `http://localhost:3000`) |
 | `GOOGLE_CLIENT_ID` | Google OAuth client ID |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth client secret |
 | `GOOGLE_CLOUD_VISION_API_KEY` | Google Cloud Vision API key (for OCR) |
-| `META_APP_ID` | Meta (Facebook) App ID |
-| `META_APP_SECRET` | Meta App Secret |
-| `META_PAGE_ACCESS_TOKEN` | Long-lived Facebook Page access token |
+| `META_PAGE_ACCESS_TOKEN` | Optional. Fallback Facebook Page access token, used when a residence has no token of its own |
+
+`.env.example` also lists `META_APP_ID` and `META_APP_SECRET`. The app does not read them; they are only needed in the Meta developer console when generating a token (see step 5).
 
 ### 3. Supabase setup
 
-**Run the database migration** in the Supabase SQL editor (`database/migration.sql`).
+**Run the database migration** in the Supabase SQL editor (`src/database/migration.sql`). There is no migration tool, so when the schema changes, run the new statements by hand (for example the `admin_preferences` table behind the account page).
 
 **Create the following Storage buckets** in Supabase → Storage:
 
@@ -109,7 +152,7 @@ cp .env.example .env.local
 
 Lodgebit uses **bcrypt** to hash passwords. You must never insert plain-text passwords into the database.
 
-#### Option A — Supabase SQL editor (uses pgcrypto)
+#### Option A: Supabase SQL editor (uses pgcrypto)
 
 The `pgcrypto` extension is enabled by default on Supabase. Run this directly in the SQL editor:
 
@@ -125,7 +168,7 @@ VALUES (
 
 `gen_salt('bf')` generates a bcrypt salt (blowfish). `crypt()` hashes the password against it. This is compatible with the `bcryptjs` verification used by the app.
 
-#### Option B — Generate hash locally with Node.js
+#### Option B: Generate the hash locally with Node.js
 
 If you prefer to generate the hash outside of Supabase:
 
@@ -147,7 +190,7 @@ VALUES (
 
 #### Adding more admins
 
-Use the same SQL `INSERT` for each additional admin. To give Google Sign-in access, insert the admin row with any placeholder `password_hash` — the password is never used when signing in via Google:
+Use the same SQL `INSERT` for each additional admin. To give Google Sign-in access, insert the admin row with any placeholder `password_hash`; the password is never used when signing in via Google:
 
 ```sql
 INSERT INTO admins (full_name, email, password_hash, role)
@@ -159,19 +202,19 @@ VALUES (
 );
 ```
 
-> **Roles:** `super_admin` has full access. `admin` is a standard admin (role enforcement is handled at the app level).
+> **Roles:** `super_admin` and `admin` are stored on each admin, but the app does not restrict anything by role yet.
 
 ### 5. Facebook Page Integration
 
-Facebook posting requires a **Page Access Token** and the correct **Page ID** stored in Supabase per residence. Follow these steps exactly — order matters.
+Facebook posting requires a **Page Access Token** and the correct **Page ID** stored in Supabase per residence. Follow these steps exactly; order matters.
 
-#### Step 1 — Create a Meta App
+#### Step 1: Create a Meta App
 
 1. Go to [Meta for Developers](https://developers.facebook.com) → **My Apps → Create App**
 2. Choose **Business** type, name it (e.g. `Lodgebit`)
 3. Note the **App ID** and **App Secret** from Settings → Basic
 
-#### Step 2 — Generate a Page Access Token (never expires)
+#### Step 2: Generate a Page Access Token (never expires)
 
 Page Access Tokens generated from a **long-lived user token** do not expire. Page tokens generated from a short-lived token expire in 1 hour.
 
@@ -184,17 +227,17 @@ Page Access Tokens generated from a **long-lived user token** do not expire. Pag
 7. Go back to Graph API Explorer → **manually paste** the 60-day token into the Access Token field
 8. Open the **User or Page** dropdown → under **Page Access Tokens** → click your Page name
 9. Copy the token now shown in the Access Token field
-10. Paste it into the **Access Token Debugger** — confirm Type = **Page** and Expires = **Never** (or ~60 days if app is in Development mode)
+10. Paste it into the **Access Token Debugger** and confirm Type = **Page** and Expires = **Never** (or ~60 days if the app is in Development mode)
 
 > **Note:** The "Never" expiry only applies to apps in **Live mode** (requires Meta app review). In Development mode, tokens expire after ~60 days. Set a reminder to refresh before expiry.
 
-#### Step 3 — Get the correct Page ID
+#### Step 3: Get the correct Page ID
 
 In the Access Token Debugger, copy the **Page ID** shown next to your page name (e.g. `1099355329923830`). Do **not** use a personal profile ID.
 
-#### Step 4 — Update The Page ID
+#### Step 4: Update the Page ID
 
-Navigate throught the application under residences page and update the Facebook Page ID
+In the admin, open **Residences**, edit the residence and update its Facebook Page ID.
 
 ---
 
@@ -211,11 +254,39 @@ Navigate throught the application under residences page and update the Facebook 
 ### 7. Run the development server
 
 ```bash
-npm run dev
+pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to see the Lodgebit index.
+Open [http://localhost:3000](http://localhost:3000) to see the residence directory.
 Admin panel: [http://localhost:3000/admin](http://localhost:3000/admin)
+
+---
+
+## Scripts
+
+| Command | What it does |
+|---------|--------------|
+| `pnpm dev` | Dev server (Turbopack; the PWA service worker is off in development) |
+| `pnpm build` | Production build (`next build --webpack`; webpack is required because `next-pwa` does not work with Turbopack) |
+| `pnpm start` | Serve the production build |
+| `pnpm lint` | ESLint |
+| `pnpm exec tsc --noEmit` | Typecheck |
+| `pnpm test:e2e` | End-to-end tests (`tests/*.e2e.ts`); admin tests need the test account's credentials in `.env.e2e.local` |
+| `node scripts/generate-brand-icons.mjs` | Regenerate the favicon and app icon exports from `src/assets/icons` |
+| `node scripts/capture-readme-snapshots.mjs` | Recapture the README snapshots from a running app (see below) |
+
+### Updating the snapshots
+
+The snapshots in `public/images/snapshots/` (and the login page showcase in `public/images/login/`) are captured from the running app. Guest names, contacts and admin names are replaced with made-up ones before each capture.
+
+```bash
+pnpm dev   # in another terminal
+set -a; . ./.env.e2e.local; set +a
+node scripts/capture-readme-snapshots.mjs   # README
+node scripts/capture-login-screens.mjs      # login page showcase
+```
+
+Review the images before committing them.
 
 ---
 
@@ -223,17 +294,19 @@ Admin panel: [http://localhost:3000/admin](http://localhost:3000/admin)
 
 | URL | Description |
 |-----|-------------|
-| `/` | Lodgebit index — lists all residences |
+| `/` | Residence directory (lists all residences) |
 | `/r/[slug]` | Public page for a specific residence |
-| `/admin` | Redirects to `/admin/calendar` |
+| `/admin` | Redirects to `/admin/dashboard` |
 | `/admin/login` | Admin sign-in (credentials or Google) |
-| `/admin/calendar` | Booking calendar view |
-| `/admin/bookings` | All bookings list |
-| `/admin/residences` | Manage residences |
-| `/admin/units` | Manage units per residence |
+| `/admin/dashboard` | Revenue, bookings and occupancy |
+| `/admin/calendar` | Booking calendar |
+| `/admin/bookings` | All bookings (`/admin/bookings/new` to add one) |
 | `/admin/ocr` | Scan and parse booking contracts |
+| `/admin/units` | Manage units per residence |
+| `/admin/residences` | Manage residences |
 | `/admin/facebook` | Facebook post history |
 | `/admin/logs` | Booking change audit log |
+| `/admin/account` | Avatar, theme, text size and frame color |
 
 ---
 
@@ -245,4 +318,4 @@ Admin panel: [http://localhost:3000/admin](http://localhost:3000/admin)
 4. Update `AUTH_URL` to your production domain (e.g. `https://yourdomain.com`)
 5. Add your production domain to Google OAuth authorized redirect URIs
 
-> The build command is `next build --webpack` (required for `next-pwa` compatibility with Turbopack).
+> The build command is `next build --webpack`, because `next-pwa` is incompatible with Turbopack.
