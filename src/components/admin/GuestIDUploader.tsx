@@ -18,6 +18,7 @@ import { useToast } from "@astryxdesign/core/Toast";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { Upload, IdCard, ImageUp } from "lucide-react";
+import { useSheetPresentation } from "@/lib/sheet-presentation";
 
 interface GuestIDUploaderProps {
   bookingId: string;
@@ -49,6 +50,8 @@ export default function GuestIDUploader({ bookingId, existingIds }: GuestIDUploa
   const [fileName, setFileName] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const showToast = useToast();
+  // Bottom sheets only on phones held upright (see src/lib/sheet-presentation.ts).
+  const sheetPresentation = useSheetPresentation();
   const router = useRouter();
   const [isRefreshing, startRefresh] = useTransition();
   const showPendingTile = uploading || isRefreshing;
@@ -158,7 +161,7 @@ export default function GuestIDUploader({ bookingId, existingIds }: GuestIDUploa
             onChange={(v) => {
               if (v) setIdType(v);
             }}
-            presentation="adaptive"
+            presentation={sheetPresentation}
           />
           <TextInput
             label="Name on ID"

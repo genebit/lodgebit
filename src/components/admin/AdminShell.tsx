@@ -23,6 +23,7 @@ import { PublicSiteCard } from "@/components/admin/PublicSiteCard";
 import { avatarDataUri } from "@/lib/avatar";
 import type { Preferences } from "@/lib/preferences";
 import { PreferencesProvider, usePreferences } from "@/components/admin/PreferencesProvider";
+import { useSheetPresentation } from "@/lib/sheet-presentation";
 
 // Nav icons are the brand kit's UI icons; the current destination shows the orange dot.
 type NavItem = { label: string; href: string; icon: IconName };
@@ -153,11 +154,12 @@ function PublicSiteLink({ url, compact = false }: { url: string; compact?: boole
 function AccountMenu({ user }: { user: AdminShellProps["user"] }) {
   const displayName = user.name ?? user.email ?? "Admin";
   const avatarSrc = useAdminAvatarSrc();
+  const sheetPresentation = useSheetPresentation();
   return (
     <DropdownMenu
       alignment="end"
       menuWidth={240}
-      presentation="adaptive"
+      presentation={sheetPresentation}
       renderTrigger={(triggerProps) => (
         // A 36px pill (the IconButton height) so it centers on the theme toggle: avatar, then the
         // name from md (phones keep the avatar to save room), then a caret that flips when open.
