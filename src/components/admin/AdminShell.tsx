@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { Check, ChevronDown, Copy, Globe, LogOut, Moon, Sun, UserRound } from "lucide-react";
+import { Check, ChevronDown, Copy, Globe, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Sun, UserRound } from "lucide-react";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { SideNav, SideNavItem, SideNavSection } from "@astryxdesign/core/SideNav";
 import { TopNav, TopNavHeading } from "@astryxdesign/core/TopNav";
@@ -15,6 +15,7 @@ import { Avatar } from "@astryxdesign/core/Avatar";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
+import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { useTheme } from "@/lib/theme";
 import { Icon, type IconName } from "@/components/Icon";
 import { BrandMark } from "@/components/BrandLogo";
@@ -273,6 +274,41 @@ function ProfileCard({
   );
 }
 
+/**
+ * Side nav footer card that collapses the nav to its icon rail and back (desktop only).
+ * Expanded: a full-width card styled like the profile and public-site cards, with a panel icon
+ * and "Collapse sidebar". In the rail: a square icon-only card, "Expand sidebar" as its name
+ * and tooltip. It is one button in both states (the Tooltip only switches on), so keyboard
+ * focus stays on it across the toggle.
+ */
+function CollapseSidebarCard({ isCollapsed, onToggle }: { isCollapsed: boolean; onToggle: () => void }) {
+  const label = isCollapsed ? "Expand sidebar" : "Collapse sidebar";
+  const PanelIcon = isCollapsed ? PanelLeftOpen : PanelLeftClose;
+  return (
+    <Tooltip content={label} placement="end" isEnabled={isCollapsed} hasHoverIndication={false}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={!isCollapsed}
+        aria-label={isCollapsed ? label : undefined}
+        className={cn(
+          "flex items-center rounded-lg border border-border bg-card text-start transition-colors",
+          "hover:bg-[var(--color-background-card-hover,var(--color-background-muted))]",
+          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]",
+          isCollapsed ? "size-11 justify-center self-center" : "w-full gap-3 px-3 py-2.5",
+        )}
+      >
+        <PanelIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+        {!isCollapsed && (
+          <Text weight="medium" display="block" maxLines={1}>
+            {label}
+          </Text>
+        )}
+      </button>
+    </Tooltip>
+  );
+}
+
 /** Phone-only bottom tab bar: the same six destinations as the side nav, in thumb reach. */
 function MobileTabBar({ pathname }: { pathname: string }) {
   return (
@@ -334,10 +370,11 @@ interface AdminShellProps {
  * Wild Sand in light, Mirage in dark (theme part styles on app-shell*, dark only).
  * Responsive contract:
  *   >= md (768): TopNav (brand, centered public-site link + copy, theme, account) + SideNav (profile card, full-width primary
- *                "New Booking" button, then Main / Manage, the public-site card, and the collapse toggle) + content.
- *                Collapsed, the SideNav is an icon rail: avatar, an icon-only New Booking button, the nav icons
- *                (labels as tooltips) and the expand toggle; the public-site card is dropped (the top bar links
- *                the site too). The choice is kept in a cookie (src/lib/sidenav.ts), so the server renders it.
+ *                "New Booking" button, then Main / Manage, the public-site card, and the "Collapse sidebar" card) +
+ *                content. Collapsed, the SideNav is an icon rail: avatar, an icon-only New Booking button, the nav
+ *                icons (labels as tooltips) and a square "Expand sidebar" card; the public-site card is dropped (the
+ *                top bar links the site too). The choice is kept in a cookie (src/lib/sidenav.ts), so the server
+ *                renders it.
  *   <  md:       TopNav with menu toggle and icon-only public-site link + copy (SideNav content in a MobileNav drawer)
  *                + bottom tab bar for the six destinations; content reserves its height.
  */
@@ -406,10 +443,24 @@ export default function AdminShell({
       }
       sideNav={
         <SideNav
-          // Desktop only: the toggle sits at the bottom of the nav (Astryx's chevron button,
-          // labelled "Collapse sidebar" / "Expand sidebar"). The phone drawer has no rail.
-          collapsible={isPhone ? false : { isCollapsed: isNavCollapsed, onCollapsedChange: handleCollapsedChange }}
-          footer={isRail ? undefined : <PublicSiteCard url={publicSiteUrl} />}
+          // Desktop only, and toggled by our own card in the footer (CollapseSidebarCard), so
+          // Astryx's chevron button is off. The phone drawer has no rail.
+          collapsible={
+            isPhone
+              ? false
+              : { isCollapsed: isNavCollapsed, onCollapsedChange: handleCollapsedChange, hasButton: false }
+          }
+          footer={
+            <div className="flex flex-col gap-2">
+              {!isRail && <PublicSiteCard url={publicSiteUrl} />}
+              {!isPhone && (
+                <CollapseSidebarCard
+                  isCollapsed={isNavCollapsed}
+                  onToggle={() => handleCollapsedChange(!isNavCollapsed)}
+                />
+              )}
+            </div>
+          }
           topContent={
             isRail ? (
               <div className="flex flex-col items-center gap-3">
