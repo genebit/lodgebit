@@ -1,10 +1,10 @@
 "use client";
 
 // Responsive contract: an Astryx Dialog, 440px wide (full width less a margin on phones), at
-// most 92dvh tall with the body scrolling. Header: "Share performance" and the period. Body:
-// the story preview centred (9:16, at most 52dvh tall so the actions stay on screen), the
-// "Include revenue" switch, then Share and Download, full width and stacked on phones, side
-// by side from sm.
+// most 92dvh tall. Header: "Share performance" and the period. Body (scrolls whenever the
+// window is too short): the story preview centred (9:16, at most 52dvh / 480px tall) and the
+// "Include revenue" switch. Footer, always visible: Share and Download, full width and stacked
+// on phones, side by side from sm.
 // Opened from the share button in the dashboard toolbar. The story image (GET
 // /api/share/performance, 1080x1920) is fetched while the dialog is open and whenever the
 // period or the revenue switch changes, so Share can hand a ready file to the system share
@@ -87,9 +87,15 @@ export default function SharePerformanceDialog({ isOpen, onOpenChange, period, p
   }
 
   return (
-    <Dialog isOpen={isOpen} onOpenChange={onOpenChange} width="min(440px, calc(100vw - 32px))" maxHeight="92dvh">
-      <DialogHeader title="Share performance" subtitle={periodLabel} onOpenChange={onOpenChange} />
-      <div className="flex flex-col gap-4 p-4 sm:p-5">
+    <Dialog isOpen={isOpen} onOpenChange={onOpenChange} width="min(440px, calc(100vw - 32px))" maxHeight="92dvh" padding={0}>
+      {/* A column capped at the dialog's height: header, a body that scrolls when the window is
+          short (the preview and the switch), and the actions pinned at the bottom. */}
+      <div className="flex max-h-[92dvh] flex-col">
+      {/* The dialog has no padding (so the body can scroll edge to edge); the header gets it here. */}
+      <div className="shrink-0 px-4 pt-4 sm:px-5 sm:pt-5">
+        <DialogHeader title="Share performance" subtitle={periodLabel} onOpenChange={onOpenChange} hasDivider={false} />
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 sm:p-5">
         <div className="flex justify-center">
           <div className="relative aspect-[9/16] h-[min(52dvh,480px)] overflow-hidden rounded-xl border border-border bg-muted">
             {!current ? (
@@ -99,9 +105,10 @@ export default function SharePerformanceDialog({ isOpen, onOpenChange, period, p
             ) : current.ok ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
+                key={current.url}
                 src={current.url}
                 alt={`Story image of ${periodLabel.toLowerCase()}${withRevenue ? ", with revenue" : ""}`}
-                className="h-full w-full object-cover"
+                className="ui-fade h-full w-full object-cover"
               />
             ) : null}
           </div>
@@ -122,8 +129,8 @@ export default function SharePerformanceDialog({ isOpen, onOpenChange, period, p
           value={withRevenue}
           onChange={(checked) => setWithRevenue(checked)}
         />
-
-        <div className="flex flex-col gap-2 sm:flex-row">
+      </div>
+        <div className="flex shrink-0 flex-col gap-2 border-t border-border p-4 sm:flex-row sm:p-5">
           <Button
             variant="primary"
             label="Share"
