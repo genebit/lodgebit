@@ -24,6 +24,7 @@ import { avatarDataUri } from "@/lib/avatar";
 import type { Preferences } from "@/lib/preferences";
 import { PreferencesProvider, usePreferences } from "@/components/admin/PreferencesProvider";
 import { useSheetPresentation } from "@/lib/sheet-presentation";
+import { saveSideNavCollapsed } from "@/lib/sidenav";
 
 // Nav icons are the brand kit's UI icons; the current destination shows the orange dot.
 type NavItem = { label: string; href: string; icon: IconName };
@@ -216,10 +217,35 @@ function AccountMenu({ user }: { user: AdminShellProps["user"] }) {
  * Signed-in admin at the top of the side nav: avatar, name and email (one line each, truncated).
  * The whole card links to the account page, where the avatar and look and feel are chosen.
  */
-function ProfileCard({ user, pathname }: { user: AdminShellProps["user"]; pathname: string }) {
+function ProfileCard({
+  user,
+  pathname,
+  compact = false,
+}: {
+  user: AdminShellProps["user"];
+  pathname: string;
+  /** The collapsed rail: just the avatar, ringed in the accent on the account page. */
+  compact?: boolean;
+}) {
   const displayName = user.name ?? user.email ?? "Admin";
   const avatarSrc = useAdminAvatarSrc();
   const active = isActive(pathname, "/admin/account");
+  if (compact) {
+    return (
+      <Link
+        href="/admin/account"
+        aria-label={`Account settings for ${displayName}`}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "flex rounded-full outline-offset-2 transition-shadow",
+          "focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]",
+          active && "ring-2 ring-[var(--color-accent)] ring-offset-2 ring-offset-[var(--color-background-body)]",
+        )}
+      >
+        <Avatar src={avatarSrc} name={displayName} size="md" tooltip="Account settings" />
+      </Link>
+    );
+  }
   return (
     <Link
       href="/admin/account"
@@ -298,6 +324,8 @@ interface AdminShellProps {
   publicSiteUrl: string;
   /** Server hint from the User-Agent so phones get the phone layout on first paint. */
   defaultIsMobile: boolean;
+  /** The side nav starts as the icon rail (cookie read by the layout, src/lib/sidenav.ts). */
+  defaultSideNavCollapsed: boolean;
   children: React.ReactNode;
 }
 
@@ -306,7 +334,10 @@ interface AdminShellProps {
  * Wild Sand in light, Mirage in dark (theme part styles on app-shell*, dark only).
  * Responsive contract:
  *   >= md (768): TopNav (brand, centered public-site link + copy, theme, account) + SideNav (profile card, full-width primary
- *                "New Booking" button, then Main / Manage) + content
+ *                "New Booking" button, then Main / Manage, the public-site card, and the collapse toggle) + content.
+ *                Collapsed, the SideNav is an icon rail: avatar, an icon-only New Booking button, the nav icons
+ *                (labels as tooltips) and the expand toggle; the public-site card is dropped (the top bar links
+ *                the site too). The choice is kept in a cookie (src/lib/sidenav.ts), so the server renders it.
  *   <  md:       TopNav with menu toggle and icon-only public-site link + copy (SideNav content in a MobileNav drawer)
  *                + bottom tab bar for the six destinations; content reserves its height.
  */
@@ -316,10 +347,19 @@ export default function AdminShell({
   preferencesSaved,
   publicSiteUrl,
   defaultIsMobile,
+  defaultSideNavCollapsed,
   children,
 }: AdminShellProps) {
   const pathname = usePathname();
   const isPhone = useIsPhone(defaultIsMobile);
+  const [isNavCollapsed, setIsNavCollapsed] = useState(defaultSideNavCollapsed);
+  // The phone drawer always shows the full nav; the rail is a desktop (md+) layout.
+  const isRail = !isPhone && isNavCollapsed;
+
+  function handleCollapsedChange(next: boolean) {
+    setIsNavCollapsed(next);
+    saveSideNavCollapsed(next);
+  }
 
   const navSection = (title: string, items: NavItem[]) => (
     <SideNavSection title={title}>
@@ -366,21 +406,37 @@ export default function AdminShell({
       }
       sideNav={
         <SideNav
-          footer={<PublicSiteCard url={publicSiteUrl} />}
+          // Desktop only: the toggle sits at the bottom of the nav (Astryx's chevron button,
+          // labelled "Collapse sidebar" / "Expand sidebar"). The phone drawer has no rail.
+          collapsible={isPhone ? false : { isCollapsed: isNavCollapsed, onCollapsedChange: handleCollapsedChange }}
+          footer={isRail ? undefined : <PublicSiteCard url={publicSiteUrl} />}
           topContent={
-            // The side nav pads its top by --spacing-2; pull the profile card up by the same
-            // amount so its top edge lines up with the content panel's top edge (desktop only; in
-            // the phone drawer the card keeps its padding under the drawer header).
-            <div className="flex flex-col gap-3 md:-mt-[var(--spacing-2)]">
-              <ProfileCard user={user} pathname={pathname} />
-              <Button
-                variant="primary"
-                label="New Booking"
-                href="/admin/bookings/new"
-                icon={<Icon name="newBooking" size={18} />}
-                className="w-full"
-              />
-            </div>
+            isRail ? (
+              <div className="flex flex-col items-center gap-3">
+                <ProfileCard user={user} pathname={pathname} compact />
+                <IconButton
+                  variant="primary"
+                  label="New Booking"
+                  tooltip="New Booking"
+                  href="/admin/bookings/new"
+                  icon={<Icon name="newBooking" size={18} />}
+                />
+              </div>
+            ) : (
+              // The side nav pads its top by --spacing-2; pull the profile card up by the same
+              // amount so its top edge lines up with the content panel's top edge (desktop only;
+              // in the phone drawer the card keeps its padding under the drawer header).
+              <div className="flex flex-col gap-3 md:-mt-[var(--spacing-2)]">
+                <ProfileCard user={user} pathname={pathname} />
+                <Button
+                  variant="primary"
+                  label="New Booking"
+                  href="/admin/bookings/new"
+                  icon={<Icon name="newBooking" size={18} />}
+                  className="w-full"
+                />
+              </div>
+            )
           }
         >
           {navSection("Main", MAIN_NAV)}
