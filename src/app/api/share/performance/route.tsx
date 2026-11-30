@@ -33,7 +33,7 @@ const WILD_SAND = "#E4EEF0";
 const DEEP_SEA_GREEN = "#075056";
 const BLAZE_ORANGE = "#FF5B04";
 
-type FontEntry = { name: string; data: Buffer; weight: 400 | 500 | 700; style: "normal" | "italic" };
+type FontEntry = { name: string; data: Buffer; weight: 400 | 600 | 700; style: "normal" | "italic" };
 let fontsPromise: Promise<FontEntry[]> | null = null;
 
 /** Brand fonts, read once per server instance. Geist is last: it carries the ₱ sign. */
@@ -43,13 +43,13 @@ function loadFonts() {
     const [regular, bold, display, geist] = await Promise.all([
       readFile(join(dir, "Gabarito-Regular.ttf")),
       readFile(join(dir, "Gabarito-Bold.ttf")),
-      readFile(join(dir, "PlayfairDisplay-MediumItalic.ttf")),
+      readFile(join(dir, "BricolageGrotesque-SemiBold.ttf")),
       readFile(join(dir, "Geist-Regular.ttf")),
     ]);
     return [
       { name: "Gabarito", data: regular, weight: 400, style: "normal" },
       { name: "Gabarito", data: bold, weight: 700, style: "normal" },
-      { name: "Playfair Display", data: display, weight: 500, style: "italic" },
+      { name: "Bricolage Grotesque", data: display, weight: 600, style: "normal" },
       { name: "Geist", data: geist, weight: 400, style: "normal" },
     ];
   })();
@@ -302,8 +302,8 @@ export async function GET(req: NextRequest) {
           <div
             style={{
               display: "flex",
-              fontFamily: "Playfair Display",
-              fontStyle: "italic",
+              fontFamily: "Bricolage Grotesque",
+              letterSpacing: -3,
               fontSize: 100,
               lineHeight: 1.1,
               paddingBottom: 8,
