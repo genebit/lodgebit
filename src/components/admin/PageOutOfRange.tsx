@@ -9,7 +9,7 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
  */
 export default function PageOutOfRange({ href, noun }: { href: string; noun: string }) {
   return (
-    <Card>
+    <Card className="ui-fade">
       <EmptyState
         title="Nothing on this page"
         description={`This page is past the end of the ${noun} list.`}

@@ -91,7 +91,7 @@ export function GuestSuggestions({ name, contact, onPick, className }: GuestSugg
 
   if (!isSearching && result.status === "error") {
     return (
-      <div className={className}>
+      <div className={cn("ui-enter", className)}>
         <Banner
           status="error"
           title="Could not load past guests"
@@ -106,7 +106,7 @@ export function GuestSuggestions({ name, contact, onPick, className }: GuestSugg
   if (!isSearching && guests.length === 0) return null;
 
   return (
-    <section className={className} aria-label="Past guests with a similar name" aria-busy={isSearching || undefined}>
+    <section className={cn("ui-enter", className)} aria-label="Past guests with a similar name" aria-busy={isSearching || undefined}>
       <div className="flex flex-col gap-2">
         {isSearching ? (
           <div role="status" className="flex items-center gap-2">

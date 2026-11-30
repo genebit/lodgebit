@@ -431,10 +431,12 @@ export default function BookingForm({
       </Stepper>
 
       <div
+        // Keyed by step so each step's content eases in rather than snapping into place.
+        key={step}
         ref={panelRef}
         tabIndex={-1}
         aria-label={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step].label}`}
-        className="flex scroll-mt-24 flex-col gap-8 outline-none"
+        className="ui-enter flex scroll-mt-24 flex-col gap-8 outline-none"
       >
         {step === 0 && (
           <>
@@ -472,7 +474,7 @@ export default function BookingForm({
                 </div>
 
                 {scanPreview && (
-                  <div className="max-w-xs overflow-hidden rounded-md border border-border bg-muted">
+                  <div className="ui-fade max-w-xs overflow-hidden rounded-md border border-border bg-muted">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={scanPreview} alt="Contract preview" className="max-h-40 w-full object-contain" />
                   </div>
@@ -487,11 +489,13 @@ export default function BookingForm({
                 )}
 
                 {missingFields.length > 0 && (
-                  <Banner
-                    status="warning"
-                    title={`Could not extract: ${missingFields.join(", ")}`}
-                    description="Please fill in manually."
-                  />
+                  <div className="ui-enter">
+                    <Banner
+                      status="warning"
+                      title={`Could not extract: ${missingFields.join(", ")}`}
+                      description="Please fill in manually."
+                    />
+                  </div>
                 )}
               </div>
             </FormSection>
@@ -665,7 +669,7 @@ export default function BookingForm({
                     )}
                   />
                   {totalMode === "manual" && calculatedTotal != null && totalAmount !== calculatedTotal && (
-                    <div className="flex flex-wrap items-center gap-x-2">
+                    <div className="ui-enter flex flex-wrap items-center gap-x-2">
                       <Text size="sm" color="secondary">
                         Calculated: {formatPesoShort(calculatedTotal)}
                       </Text>

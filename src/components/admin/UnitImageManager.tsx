@@ -10,6 +10,7 @@
 import { useState, useRef } from "react";
 import Image from "next/image";
 import { Upload, Trash2, Star, ImageIcon } from "lucide-react";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
@@ -32,6 +33,8 @@ export default function UnitImageManager({ unitId, initialImages }: UnitImageMan
   const [pendingUploads, setPendingUploads] = useState(0);
   // Tiles with a delete / set-cover request in flight, and which one.
   const [busy, setBusy] = useState<Map<string, "delete" | "cover">>(new Map());
+  // The photo waiting for the delete confirmation.
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
   function markBusy(id: string, action: "delete" | "cover" | null) {
     setBusy((prev) => {
@@ -164,7 +167,7 @@ export default function UnitImageManager({ unitId, initialImages }: UnitImageMan
             <div
               key={img.id}
               aria-busy={busy.has(img.id) || undefined}
-              className={`flex flex-col overflow-hidden rounded-lg border bg-card ${
+              className={`ui-enter flex flex-col overflow-hidden rounded-lg border bg-card ${
                 img.is_cover ? "border-primary" : "border-border"
               }`}
             >
@@ -199,7 +202,7 @@ export default function UnitImageManager({ unitId, initialImages }: UnitImageMan
                   label="Delete image"
                   tooltip="Delete"
                   icon={<Trash2 className="h-4 w-4" />}
-                  onClick={() => handleDelete(img.id)}
+                  onClick={() => setConfirmingId(img.id)}
                   isLoading={busy.get(img.id) === "delete"}
                   isDisabled={busy.get(img.id) === "cover"}
                 />
@@ -228,6 +231,17 @@ export default function UnitImageManager({ unitId, initialImages }: UnitImageMan
           />
         </div>
       )}
+      <AlertDialog
+        isOpen={confirmingId !== null}
+        onOpenChange={(open) => !open && setConfirmingId(null)}
+        title="Delete this photo?"
+        description="It is removed from the unit and its public gallery. This can't be undone."
+        actionLabel="Delete photo"
+        onAction={() => {
+          if (confirmingId) void handleDelete(confirmingId);
+          setConfirmingId(null);
+        }}
+      />
     </div>
   );
 }

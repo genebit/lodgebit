@@ -105,7 +105,7 @@ async function LogsResults({ q, page }: { q: string; page: number }) {
   }));
 
   return rows.length === 0 ? (
-    <Card>
+    <Card className="ui-fade">
       <EmptyState
         title="No logs yet"
         description="Every booking you create, update, confirm or cancel is recorded here."
@@ -113,7 +113,7 @@ async function LogsResults({ q, page }: { q: string; page: number }) {
       />
     </Card>
   ) : (
-    <div className="flex flex-col gap-4">
+    <div className="ui-fade flex flex-col gap-4">
       <div className="md:hidden">
         <Card padding={0}>
           <List hasDividers>

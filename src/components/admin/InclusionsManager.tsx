@@ -6,6 +6,7 @@
 // remove button disabled until the server answers, and the list is aria-busy meanwhile.
 
 import { useState } from "react";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Check, Plus, X } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
@@ -26,6 +27,8 @@ export default function InclusionsManager({ residenceId, initialInclusions }: In
   const [loading, setLoading] = useState(false);
   const [inputValue, setInputValue] = useState("");
   const [removingIds, setRemovingIds] = useState<Set<string>>(new Set());
+  // The inclusion waiting for the remove confirmation.
+  const [confirming, setConfirming] = useState<ResidenceInclusion | null>(null);
   const showToast = useToast();
 
   async function handleAdd() {
@@ -105,7 +108,7 @@ export default function InclusionsManager({ residenceId, initialInclusions }: In
                     label={`Remove ${item.description}`}
                     tooltip="Remove"
                     icon={<X className="h-4 w-4" />}
-                    onClick={() => handleDelete(item.id)}
+                    onClick={() => setConfirming(item)}
                     isLoading={removingIds.has(item.id)}
                   />
                 }
@@ -122,6 +125,17 @@ export default function InclusionsManager({ residenceId, initialInclusions }: In
       ) : (
         <Text color="secondary">No inclusions added yet.</Text>
       )}
+      <AlertDialog
+        isOpen={confirming !== null}
+        onOpenChange={(open) => !open && setConfirming(null)}
+        title="Remove this inclusion?"
+        description={`"${confirming?.description ?? ""}" disappears from this residence's public page. You can add it again later.`}
+        actionLabel="Remove inclusion"
+        onAction={() => {
+          if (confirming) void handleDelete(confirming.id);
+          setConfirming(null);
+        }}
+      />
     </div>
   );
 }

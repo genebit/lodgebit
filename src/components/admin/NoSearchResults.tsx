@@ -16,7 +16,7 @@ export default function NoSearchResults({
   clearHref: string;
 }) {
   return (
-    <Card>
+    <Card className="ui-fade">
       <EmptyState
         icon={<SearchX className="h-8 w-8" />}
         title={`No ${noun} match "${query}"`}

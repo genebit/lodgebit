@@ -92,6 +92,7 @@ async function ResidencesResults({ q, page }: { q: string; page: number }) {
   }
 
   return residences.length === 0 ? (
+    <div className="ui-fade">
     <EmptyState
       title="No residences yet"
       description="Add a residence to group its units and publish its public page."
@@ -105,8 +106,9 @@ async function ResidencesResults({ q, page }: { q: string; page: number }) {
         />
       }
     />
+    </div>
   ) : (
-    <div className="flex flex-col gap-4">
+    <div className="ui-fade flex flex-col gap-4">
       <Grid columns={{ minWidth: 280, max: 3 }} gap={4}>
         {residences.map((residence) => {
           const available = residence.units.filter((u) => u.is_available).length;

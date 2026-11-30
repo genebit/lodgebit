@@ -439,7 +439,10 @@ export default function DashboardClient({
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
             <div className="min-w-0 space-y-2">
               <p className="text-inherit text-3xl font-semibold leading-none tracking-tight tabular-nums sm:text-[2.25rem]">
-                {hideFinancials ? <span aria-label="Amount hidden">{MASKED_AMOUNT}</span> : formatCurrency(kpis.grossRevenue)}
+                {/* Keyed by the toggle, so hiding or showing amounts cross-fades instead of snapping. */}
+                <span key={hideFinancials ? "hidden" : "shown"} className="ui-fade" aria-label={hideFinancials ? "Amount hidden" : undefined}>
+                  {hideFinancials ? MASKED_AMOUNT : formatCurrency(kpis.grossRevenue)}
+                </span>
               </p>
               <div className="flex min-h-6 items-center text-xs sm:text-sm">
                 {!hideFinancials && (
@@ -558,7 +561,7 @@ export default function DashboardClient({
                   {/* Hidden amounts: equal placeholder bars (dimmed and blurred) replace the real
                       ones, the amount axis and tooltip are dropped, and a label explains why. */}
                   {hideFinancials && (
-                    <div className="absolute inset-0 z-10 grid place-items-center">
+                    <div className="ui-fade absolute inset-0 z-10 grid place-items-center">
                       <span className="inline-flex items-center gap-2 rounded-full border border-border bg-[var(--color-background-popover)] px-3 py-1.5">
                         <EyeOff className="h-4 w-4 text-muted-foreground" aria-hidden />
                         <Text size="sm" color="secondary">
