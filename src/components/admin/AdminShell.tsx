@@ -133,7 +133,9 @@ function MobileTabBar({ pathname }: { pathname: string }) {
     <nav
       aria-label="Primary"
       className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background"
-      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      // Exactly --phone-tab-bar-height tall (border-box: items + border + home-indicator inset),
+      // so the booking form's fixed action bar can sit right on top of it.
+      style={{ height: "var(--phone-tab-bar-height)", paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <ul className="grid grid-cols-6">
         {[...MAIN_NAV, ...MANAGE_NAV].map(({ label, href, icon: Icon }) => {
