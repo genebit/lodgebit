@@ -45,6 +45,27 @@ describe('account preferences', { session: 'admin' }, () => {
     await expect(browser.locator('html')).toHaveAttribute('data-theme', 'light');
   });
 
+  // Regression: the server rendered dark until hydration, so light-mode admins saw a dark
+  // flash after the preloader. The mode on screen is mirrored into the lb-theme cookie, and the
+  // next page's server HTML must already be in that mode (both directions).
+  test('server-renders the next page in the chosen theme', async ({ app, screen, browser }) => {
+    await browser.route(PREFERENCES_API, (route) => route.fulfill({ json: {} }));
+    await app.open('/admin/account');
+    const serverTheme = () =>
+      browser.evaluate(async () => {
+        const html = await (await fetch('/admin/dashboard')).text();
+        return /<html[^>]*data-theme="(light|dark)"/.exec(html)?.[1] ?? 'none';
+      });
+
+    await screen.getByRole('radio', { name: /^Dark theme/ }).check();
+    await expect(browser.locator('html')).toHaveAttribute('data-theme', 'dark');
+    expect(await serverTheme()).toBe('dark');
+
+    await screen.getByRole('radio', { name: /^Light theme/ }).check();
+    await expect(browser.locator('html')).toHaveAttribute('data-theme', 'light');
+    expect(await serverTheme()).toBe('light');
+  });
+
   test('picks an avatar from the chosen style', async ({ app, screen, browser }) => {
     await browser.route(PREFERENCES_API, (route) => route.fulfill({ json: {} }));
     await app.open('/admin/account');
