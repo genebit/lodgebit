@@ -137,24 +137,44 @@ export default function BookingCalendar({ bookings }: { bookings: CalendarBookin
     scrollToMonth(todayIndex, "instant");
   }, [scrollToMonth, todayIndex]);
 
-  // Track which month card is centered while the user swipes or scrolls.
+  // Track which month card is centered while the user swipes or scrolls: on every scroll frame,
+  // the card whose center is nearest the strip's center is the focused one. (An
+  // IntersectionObserver used to pick the most visible card among the entries of each callback,
+  // but a callback only lists the cards that just crossed a threshold. When the last one was a
+  // neighbor sliding out, that neighbor stayed highlighted while the centered month was dimmed.)
   useEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const top = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (top) {
-          const index = Number((top.target as HTMLElement).dataset.index);
-          if (!Number.isNaN(index)) setFocused(index);
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const strip = scroller.getBoundingClientRect();
+      const center = strip.left + strip.width / 2;
+      let nearest = -1;
+      let nearestDistance = Infinity;
+      monthRefs.current.forEach((el, index) => {
+        if (!el) return;
+        // Scaling keeps a card's center in place, so the dimmed neighbors measure true.
+        const card = el.getBoundingClientRect();
+        const distance = Math.abs(card.left + card.width / 2 - center);
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearest = index;
         }
-      },
-      { root: scroller, threshold: [0.55, 0.75] },
-    );
-    monthRefs.current.forEach((el) => el && observer.observe(el));
-    return () => observer.disconnect();
+      });
+      if (nearest >= 0) setFocused(nearest);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    scroller.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    schedule();
+    return () => {
+      cancelAnimationFrame(frame);
+      scroller.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
   }, [months.length]);
 
   const go = (index: number) => scrollToMonth(Math.max(0, Math.min(months.length - 1, index)));
