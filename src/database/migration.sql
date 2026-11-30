@@ -236,6 +236,27 @@ comment on column fb_posts.status is 'pending | posted | failed';
 
 
 -- ============================================================
+-- ADMIN PREFERENCES
+-- ============================================================
+create table admin_preferences (
+  admin_id uuid primary key references admins(id) on delete cascade,
+  avatar_style varchar check (avatar_style in ('waves', 'blobs', 'moods')),
+  avatar_seed varchar(64),
+  text_size varchar not null default 'default' check (text_size in ('small', 'default', 'large', 'xlarge')),
+  page_background varchar not null default 'default' check (page_background in ('default', 'sand', 'sage', 'dusk', 'blush', 'slate')),
+  color_mode varchar not null default 'dark' check (color_mode in ('light', 'dark', 'system')),
+  updated_at timestamp with time zone default now()
+);
+
+comment on table admin_preferences is 'Per-admin look and feel (account page). No row means every default.';
+comment on column admin_preferences.avatar_style is 'DiceBear style: waves | blobs | moods. NULL (with avatar_seed NULL) = picked from the admin id';
+comment on column admin_preferences.avatar_seed is 'DiceBear seed. NULL = the admin id';
+comment on column admin_preferences.text_size is 'small | default | large | xlarge';
+comment on column admin_preferences.page_background is 'Admin frame preset: default | sand | sage | dusk | blush | slate';
+comment on column admin_preferences.color_mode is 'light | dark | system';
+
+
+-- ============================================================
 -- INDEXES
 -- ============================================================
 
@@ -286,6 +307,10 @@ create trigger trg_bookings_updated_at
   before update on bookings
   for each row execute function update_updated_at();
 
+create trigger trg_admin_preferences_updated_at
+  before update on admin_preferences
+  for each row execute function update_updated_at();
+
 
 -- ============================================================
 -- ROW LEVEL SECURITY (RLS)
@@ -296,6 +321,8 @@ alter table admins enable row level security;
 alter table guest_ids enable row level security;
 alter table contract_scans enable row level security;
 alter table booking_logs enable row level security;
+-- No policies: only the service role (API routes, admin layout) reads or writes preferences.
+alter table admin_preferences enable row level security;
 
 -- Admins can only see their own record
 create policy "Admins can view own record"

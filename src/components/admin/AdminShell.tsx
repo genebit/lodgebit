@@ -1,21 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import {
-  Building2,
-  CalendarDays,
-  ClipboardList,
-  DoorOpen,
-  LayoutDashboard,
-  LogOut,
-  Moon,
-  Plus,
-  ScanText,
-  Sun,
-} from "lucide-react";
+import { Check, ChevronDown, Copy, Globe, LogOut, Moon, Sun, UserRound } from "lucide-react";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { SideNav, SideNavItem, SideNavSection } from "@astryxdesign/core/SideNav";
 import { TopNav, TopNavHeading } from "@astryxdesign/core/TopNav";
@@ -25,21 +14,29 @@ import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
+import { useToast } from "@astryxdesign/core/Toast";
 import { useTheme } from "@/lib/theme";
+import { Icon, type IconName } from "@/components/Icon";
+import { BrandMark } from "@/components/BrandLogo";
 import { cn } from "@/lib/utils";
+import { PublicSiteCard } from "@/components/admin/PublicSiteCard";
+import { avatarDataUri } from "@/lib/avatar";
+import type { Preferences } from "@/lib/preferences";
+import { PreferencesProvider, usePreferences } from "@/components/admin/PreferencesProvider";
 
-type NavItem = { label: string; href: string; icon: React.ElementType };
+// Nav icons are the brand kit's UI icons; the current destination shows the orange dot.
+type NavItem = { label: string; href: string; icon: IconName };
 
 const MAIN_NAV: NavItem[] = [
-  { label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
-  { label: "Calendar", href: "/admin/calendar", icon: CalendarDays },
-  { label: "Bookings", href: "/admin/bookings", icon: ClipboardList },
-  { label: "Scan Contracts", href: "/admin/ocr", icon: ScanText },
+  { label: "Dashboard", href: "/admin/dashboard", icon: "dashboard" },
+  { label: "Calendar", href: "/admin/calendar", icon: "calendar" },
+  { label: "Bookings", href: "/admin/bookings", icon: "bookings" },
+  { label: "Scan Contracts", href: "/admin/ocr", icon: "scanContracts" },
 ];
 
 const MANAGE_NAV: NavItem[] = [
-  { label: "Units", href: "/admin/units", icon: DoorOpen },
-  { label: "Residences", href: "/admin/residences", icon: Building2 },
+  { label: "Units", href: "/admin/units", icon: "units" },
+  { label: "Residences", href: "/admin/residences", icon: "residences" },
 ];
 
 /** Shorter labels for the phone tab bar, where six destinations share 390px. */
@@ -53,34 +50,133 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** Flips light/dark and saves it as the account's color mode (see /admin/account). */
 function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
+  const { theme } = useTheme();
+  const { update } = usePreferences();
   const isDark = theme === "dark";
   return (
     <IconButton
       variant="ghost"
       label={isDark ? "Switch to light mode" : "Switch to dark mode"}
       icon={isDark ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-      onClick={() => setTheme(isDark ? "light" : "dark")}
+      onClick={() => update({ colorMode: isDark ? "light" : "dark" })}
     />
+  );
+}
+
+/** The signed-in admin's DiceBear avatar (automatic until they pick one on the account page). */
+export function useAdminAvatarSrc() {
+  const { preferences } = usePreferences();
+  return useMemo(
+    () => avatarDataUri(preferences.avatarStyle, preferences.avatarSeed),
+    [preferences.avatarStyle, preferences.avatarSeed],
+  );
+}
+
+/** Below md (768px) AppShell swaps to its phone bar; the server seeds the first paint from the UA. */
+const PHONE_QUERY = "(max-width: 767.98px)";
+
+function useIsPhone(serverValue: boolean) {
+  return useSyncExternalStore(
+    (onChange) => {
+      const mql = window.matchMedia(PHONE_QUERY);
+      mql.addEventListener("change", onChange);
+      return () => mql.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(PHONE_QUERY).matches,
+    () => serverValue,
+  );
+}
+
+/**
+ * Header CTA: opens the public Lodgebit site (the residence directory at "/") in a new tab,
+ * with a copy-link button beside it. Centered in the desktop top bar; on phones (where AppShell
+ * would move center content into the drawer) it sits in the bar's end slot as two icon buttons.
+ */
+function PublicSiteLink({ url, compact = false }: { url: string; compact?: boolean }) {
+  const showToast = useToast();
+  const [copied, setCopied] = useState(false);
+  const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (resetTimer.current) clearTimeout(resetTimer.current);
+  }, []);
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      showToast({ body: "Public site link copied" });
+      if (resetTimer.current) clearTimeout(resetTimer.current);
+      resetTimer.current = setTimeout(() => setCopied(false), 2000);
+    } catch {
+      showToast({ body: "Could not copy the link", type: "error" });
+    }
+  }
+
+  const linkProps = { href: url, target: "_blank", rel: "noopener noreferrer", tooltip: url } as const;
+  const globe = <Globe className="h-4 w-4" />;
+
+  return (
+    <HStack gap={1} vAlign="center">
+      {compact ? (
+        <IconButton {...linkProps} variant="ghost" label="View public site" icon={globe} />
+      ) : (
+        <Button
+          {...linkProps}
+          variant="secondary"
+          size="sm"
+          label="View public site"
+          icon={globe}
+          className="shrink-0"
+        />
+      )}
+      <IconButton
+        variant="ghost"
+        size={compact ? "md" : "sm"}
+        label={copied ? "Link copied" : "Copy public site link"}
+        tooltip={copied ? "Copied" : "Copy link"}
+        icon={
+          copied ? (
+            <Check key="check" className="ui-fade h-4 w-4" />
+          ) : (
+            <Copy key="copy" className="ui-fade h-4 w-4" />
+          )
+        }
+        onClick={copyLink}
+      />
+    </HStack>
   );
 }
 
 function AccountMenu({ user }: { user: AdminShellProps["user"] }) {
   const displayName = user.name ?? user.email ?? "Admin";
+  const avatarSrc = useAdminAvatarSrc();
   return (
     <DropdownMenu
       alignment="end"
       menuWidth={240}
       presentation="adaptive"
       renderTrigger={(triggerProps) => (
+        // A 36px pill (the IconButton height) so it centers on the theme toggle: avatar, then the
+        // name from md (phones keep the avatar to save room), then a caret that flips when open.
         <button
           {...triggerProps}
           type="button"
           aria-label="Account menu"
-          className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2"
+          className={cn(
+            "group inline-flex h-9 max-w-[220px] shrink-0 items-center gap-2 rounded-full ps-1 pe-2",
+            "transition-colors hover:bg-muted aria-expanded:bg-muted",
+            "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]",
+          )}
         >
-          <Avatar name={displayName} size="sm" tooltip={false} />
+          <Avatar src={avatarSrc} name={displayName} size="sm" tooltip={false} />
+          <span className="hidden min-w-0 truncate text-sm font-medium md:inline">{displayName}</span>
+          <ChevronDown
+            aria-hidden
+            className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-aria-expanded:rotate-180 motion-reduce:transition-none"
+          />
         </button>
       )}
       header={
@@ -97,6 +193,13 @@ function AccountMenu({ user }: { user: AdminShellProps["user"] }) {
       }
       items={[
         {
+          label: "Account",
+          description: "Avatar, theme and text size",
+          href: "/admin/account",
+          icon: <UserRound className="h-4 w-4" />,
+        },
+        { type: "divider" },
+        {
           label: "Sign Out",
           icon: <LogOut className="h-4 w-4" />,
           variant: "destructive",
@@ -107,12 +210,27 @@ function AccountMenu({ user }: { user: AdminShellProps["user"] }) {
   );
 }
 
-/** Signed-in admin at the top of the side nav: avatar, name and email (one line each, truncated). */
-function ProfileCard({ user }: { user: AdminShellProps["user"] }) {
+/**
+ * Signed-in admin at the top of the side nav: avatar, name and email (one line each, truncated).
+ * The whole card links to the account page, where the avatar and look and feel are chosen.
+ */
+function ProfileCard({ user, pathname }: { user: AdminShellProps["user"]; pathname: string }) {
   const displayName = user.name ?? user.email ?? "Admin";
+  const avatarSrc = useAdminAvatarSrc();
+  const active = isActive(pathname, "/admin/account");
   return (
-    <div className="flex min-w-0 items-center gap-3 rounded-lg border border-border bg-card p-3">
-      <Avatar name={displayName} size="md" tooltip={false} />
+    <Link
+      href="/admin/account"
+      aria-label={`Account settings for ${displayName}`}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex min-w-0 items-center gap-3 rounded-lg border bg-card p-3 transition-colors",
+        "hover:bg-[var(--color-background-card-hover,var(--color-background-muted))]",
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]",
+        active ? "border-[var(--color-accent)]" : "border-border",
+      )}
+    >
+      <Avatar src={avatarSrc} name={displayName} size="md" tooltip={false} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Text weight="semibold" display="block" maxLines={1}>
           {displayName}
@@ -123,7 +241,7 @@ function ProfileCard({ user }: { user: AdminShellProps["user"] }) {
           </Text>
         )}
       </div>
-    </div>
+    </Link>
   );
 }
 
@@ -138,7 +256,7 @@ function MobileTabBar({ pathname }: { pathname: string }) {
       style={{ height: "var(--phone-tab-bar-height)", paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <ul className="grid grid-cols-6">
-        {[...MAIN_NAV, ...MANAGE_NAV].map(({ label, href, icon: Icon }) => {
+        {[...MAIN_NAV, ...MANAGE_NAV].map(({ label, href, icon }) => {
           const active = isActive(pathname, href);
           return (
             <li key={href}>
@@ -157,7 +275,7 @@ function MobileTabBar({ pathname }: { pathname: string }) {
                     active && "bg-[var(--color-accent-muted)]",
                   )}
                 >
-                  <Icon className="h-[18px] w-[18px]" strokeWidth={active ? 2.25 : 1.75} />
+                  <Icon name={icon} active={active} size={20} />
                 </span>
                 {TAB_LABELS[href] ?? label}
               </Link>
@@ -170,7 +288,12 @@ function MobileTabBar({ pathname }: { pathname: string }) {
 }
 
 interface AdminShellProps {
-  user: { name?: string | null; email?: string | null };
+  user: { id: string; name?: string | null; email?: string | null };
+  /** Saved look and feel (src/lib/preferences.server.ts); defaults when nothing is saved. */
+  preferences: Preferences;
+  preferencesSaved: boolean;
+  /** Absolute URL of the public Lodgebit site, built from the request host by the layout. */
+  publicSiteUrl: string;
   /** Server hint from the User-Agent so phones get the phone layout on first paint. */
   defaultIsMobile: boolean;
   children: React.ReactNode;
@@ -180,22 +303,30 @@ interface AdminShellProps {
  * Admin frame. The frame (AppShell background, top nav, side nav) follows the color mode:
  * Wild Sand in light, Mirage in dark (theme part styles on app-shell*, dark only).
  * Responsive contract:
- *   >= md (768): TopNav (brand, theme, account) + SideNav (profile card, full-width primary
+ *   >= md (768): TopNav (brand, centered public-site link + copy, theme, account) + SideNav (profile card, full-width primary
  *                "New Booking" button, then Main / Manage) + content
- *   <  md:       TopNav with menu toggle (SideNav content in a MobileNav drawer)
+ *   <  md:       TopNav with menu toggle and icon-only public-site link + copy (SideNav content in a MobileNav drawer)
  *                + bottom tab bar for the six destinations; content reserves its height.
  */
-export default function AdminShell({ user, defaultIsMobile, children }: AdminShellProps) {
+export default function AdminShell({
+  user,
+  preferences,
+  preferencesSaved,
+  publicSiteUrl,
+  defaultIsMobile,
+  children,
+}: AdminShellProps) {
   const pathname = usePathname();
+  const isPhone = useIsPhone(defaultIsMobile);
 
   const navSection = (title: string, items: NavItem[]) => (
     <SideNavSection title={title}>
-      {items.map(({ label, href, icon: Icon }) => (
+      {items.map(({ label, href, icon }) => (
         <SideNavItem
           key={href}
           label={label}
           href={href}
-          icon={<Icon className="h-4 w-4" />}
+          icon={<Icon name={icon} active={isActive(pathname, href)} size={20} />}
           isSelected={isActive(pathname, href)}
         />
       ))}
@@ -203,6 +334,7 @@ export default function AdminShell({ user, defaultIsMobile, children }: AdminShe
   );
 
   return (
+    <PreferencesProvider adminId={user.id} initial={preferences} isSaved={preferencesSaved}>
     <AppShell
       variant="elevated"
       height="fill"
@@ -215,11 +347,15 @@ export default function AdminShell({ user, defaultIsMobile, children }: AdminShe
             <TopNavHeading
               heading="Lodgebit"
               headingHref="/admin/dashboard"
-              logo={<Image src="/images/logo/logo.svg" alt="" width={24} height={24} className="h-6 w-6" />}
+              logo={<BrandMark size={24} />}
             />
           }
+          centerContent={isPhone ? undefined : <PublicSiteLink url={publicSiteUrl} />}
           endContent={
-            <HStack gap={1} vAlign="center">
+            // md:pe-2 + TopNav's own padding keeps the account pill as far from the right edge as
+            // the brand mark is from the left.
+            <HStack gap={1} vAlign="center" className="md:pe-2">
+              {isPhone && <PublicSiteLink url={publicSiteUrl} compact />}
               <ThemeToggle />
               <AccountMenu user={user} />
             </HStack>
@@ -228,17 +364,18 @@ export default function AdminShell({ user, defaultIsMobile, children }: AdminShe
       }
       sideNav={
         <SideNav
+          footer={<PublicSiteCard url={publicSiteUrl} />}
           topContent={
             // The side nav pads its top by --spacing-2; pull the profile card up by the same
             // amount so its top edge lines up with the content panel's top edge (desktop only; in
             // the phone drawer the card keeps its padding under the drawer header).
             <div className="flex flex-col gap-3 md:-mt-[var(--spacing-2)]">
-              <ProfileCard user={user} />
+              <ProfileCard user={user} pathname={pathname} />
               <Button
                 variant="primary"
                 label="New Booking"
                 href="/admin/bookings/new"
-                icon={<Plus className="h-4 w-4" />}
+                icon={<Icon name="newBooking" size={18} />}
                 className="w-full"
               />
             </div>
@@ -254,5 +391,6 @@ export default function AdminShell({ user, defaultIsMobile, children }: AdminShe
       </div>
       <MobileTabBar pathname={pathname} />
     </AppShell>
+    </PreferencesProvider>
   );
 }
