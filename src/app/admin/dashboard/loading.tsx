@@ -1,5 +1,5 @@
 // Responsive contract (dashboard route loading): mirrors DashboardClient at each width.
-// Phones: header, the period control with the hide-amounts eye button at the end of its row, KPI tiles stacked, chart card, the
+// Phones: header, the period control with the share and hide-amounts buttons at the end of its row, KPI tiles stacked, chart card, the
 // booked-dates card, Recent Bookings rows. md+: KPI Grid reflows to 3 columns. lg+: chart and
 // booked-dates card share a row (calendar card fixed at 18rem).
 import { Card } from "@astryxdesign/core/Card";
@@ -17,8 +17,9 @@ export default function DashboardLoading() {
           <div className="min-w-0 flex-1 sm:max-w-sm sm:flex-none sm:basis-96">
             <Skeleton height={32} />
           </div>
-          <div className="shrink-0 sm:ml-auto">
+          <div className="flex shrink-0 gap-2 sm:ml-auto">
             <Skeleton width={36} height={36} />
+            <Skeleton width={36} height={36} index={1} />
           </div>
         </div>
 
