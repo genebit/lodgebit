@@ -1,25 +1,30 @@
+// Responsive contract (guest residence page, /r/[slug]). Light only, 1320px max content width.
+// - Hero: an inset photo card filling the first screen (100svh, 560-960px), name, address
+//   and the two CTAs bottom-left over a scrim. A facts card (starting rate, units, guests)
+//   overlaps its bottom edge: full width below sm, right-aligned from sm.
+// - Intro: the description as a large statement beside a two-photo collage (lg); stacked below.
+// - Stays: UnitGallery (snap row on phones, grid from md).
+// - Amenities + inclusions: a two-panel bento from lg (7/5), stacked below.
+// - Availability: heading column + calendar side by side from xl, stacked below.
+// - Location: map with an overlay card from md; the card drops below the map on phones.
+// - Contact: a teal closing panel with the Messenger CTA, then a light footer.
+// - Phones get a bottom action bar (ResidenceNav), so the footer pads for it below md.
+
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
 import Image from "next/image";
+import Link from "next/link";
+import { ArrowUpRight, MapPin, MessageCircle, Navigation } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
 import AvailabilityCalendar from "@/components/public/AvailabilityCalendar";
-import UnitGallery from "@/components/public/UnitGallery";
-import { MapPin, Check, MessageCircle, Star, Package, LayoutGrid, CalendarDays, Navigation, Phone } from "lucide-react";
+import UnitGallery, { type PublicUnit } from "@/components/public/UnitGallery";
+import ResidenceNav from "@/components/public/ResidenceNav";
+import RevealObserver from "@/components/public/RevealObserver";
+import { amenityIcon } from "@/components/public/amenity-icon";
+import { formatPeso, manilaToday } from "@/components/public/format";
+import { BrandLogo, BrandMark } from "@/components/BrandLogo";
+import { cn } from "@/lib/utils";
 
-interface AmenityRow {
-  id: string;
-  name: string;
-}
-interface InclusionRow {
-  id: string;
-  description: string;
-}
-interface BookingWithUnit {
-  check_in: string;
-  check_out: string;
-  unit_id: string;
-  units: { name: string } | null;
-}
 interface ResidenceFull {
   id: string;
   name: string;
@@ -30,42 +35,40 @@ interface ResidenceFull {
   latitude: number | null;
   longitude: number | null;
   cover_image_url: string | null;
-  residence_amenities: AmenityRow[];
-  residence_inclusions: InclusionRow[];
+  residence_amenities: { id: string; name: string }[];
+  residence_inclusions: { id: string; description: string }[];
 }
-interface UnitImageRow {
-  id: string;
-  image_url: string;
-  is_cover: boolean;
-  sort_order: number | null;
-  caption: string | null;
-}
-interface UnitWithImages {
-  id: string;
-  name: string;
-  unit_images: UnitImageRow[];
+
+interface UnitRow extends Omit<PublicUnit, "unit_images"> {
+  unit_images: { id: string; image_url: string; is_cover: boolean; sort_order: number | null; caption: string | null }[];
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const supabase = await createClient();
-  const { data } = await supabase.from("residences").select("name").eq("slug", slug).maybeSingle();
-  return { title: (data as { name: string } | null)?.name ?? "Residence" };
+  const { data } = await supabase
+    .from("residences")
+    .select("name, description, address, cover_image_url")
+    .eq("slug", slug)
+    .maybeSingle();
+  const r = data as Pick<ResidenceFull, "name" | "description" | "address" | "cover_image_url"> | null;
+  if (!r) return { title: "Residence" };
+  const description = r.description ?? (r.address ? `Transient stay at ${r.address}.` : undefined);
+  return {
+    title: r.name,
+    description,
+    openGraph: {
+      title: r.name,
+      description,
+      images: r.cover_image_url ? [{ url: r.cover_image_url }] : undefined,
+    },
+  };
 }
-
-const NAV_LINKS = [
-  { label: "Amenities", href: "#amenities", Icon: Star },
-  { label: "Inclusions", href: "#inclusions", Icon: Package },
-  { label: "Gallery", href: "#gallery", Icon: LayoutGrid },
-  { label: "Bookings", href: "#bookings", Icon: CalendarDays },
-  { label: "Location", href: "#location", Icon: Navigation },
-  { label: "Contact", href: "#contact", Icon: Phone },
-];
 
 export default async function ResidencePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const supabase = await createClient();
-  const today = new Date().toISOString().split("T")[0];
+  const today = manilaToday();
 
   const { data: residenceData } = await supabase
     .from("residences")
@@ -78,261 +81,384 @@ export default async function ResidencePage({ params }: { params: Promise<{ slug
   if (!residenceData) notFound();
   const residence = residenceData as ResidenceFull;
 
-  const { data: bookingsData } = await supabase
-    .from("bookings")
-    .select("check_in, check_out, unit_id, units(name)")
-    .in("status", ["confirmed", "pending"])
-    .is("deleted_at", null)
-    .gte("check_out", today);
-
-  const bookings = (bookingsData ?? []) as BookingWithUnit[];
-
-  let unitsWithImages: UnitWithImages[] = [];
   const { data: unitsData } = await supabase
     .from("units")
-    .select("id, name, unit_images(id, image_url, is_cover, sort_order, caption)")
+    .select(
+      "id, name, unit_type, capacity, price_per_night, description, floor_location, unit_images(id, image_url, is_cover, sort_order, caption)",
+    )
     .eq("residence_id", residence.id)
     .eq("is_available", true)
     .order("name");
 
-  if (unitsData) {
-    unitsWithImages = (unitsData as UnitWithImages[]).map((u) => ({
-      ...u,
-      unit_images: [...u.unit_images].sort(
+  const units: PublicUnit[] = ((unitsData ?? []) as UnitRow[]).map((u) => ({
+    ...u,
+    unit_images: [...u.unit_images]
+      .sort(
         (a, b) => (b.is_cover ? 1 : 0) - (a.is_cover ? 1 : 0) || (a.sort_order ?? 999) - (b.sort_order ?? 999),
-      ),
-    }));
-  }
+      )
+      .map(({ id, image_url, caption }) => ({ id, image_url, caption })),
+  }));
+
+  // Only this residence's units: night-level availability, no guest details.
+  const unitIds = units.map((u) => u.id);
+  const { data: bookingsData } = unitIds.length
+    ? await supabase
+        .from("bookings")
+        .select("unit_id, check_in, check_out")
+        .in("unit_id", unitIds)
+        .in("status", ["confirmed", "pending"])
+        .is("deleted_at", null)
+        .gte("check_out", today)
+    : { data: [] };
+  const bookings = (bookingsData ?? []) as { unit_id: string; check_in: string; check_out: string }[];
 
   const amenities = residence.residence_amenities;
   const inclusions = residence.residence_inclusions;
-  const messengerLink = residence.facebook_page_id
+  const messengerHref = residence.facebook_page_id
     ? `https://m.me/${residence.facebook_page_id}`
     : "https://facebook.com";
+
+  const allPhotos = units.flatMap((u) => u.unit_images.map((img) => img.image_url));
+  const heroImage = residence.cover_image_url ?? allPhotos[0] ?? null;
+  const otherPhotos = allPhotos.filter((url) => url !== heroImage);
+  const collage = [otherPhotos[0], otherPhotos[Math.floor(otherPhotos.length / 2)]].filter(
+    (url, i, arr): url is string => !!url && arr.indexOf(url) === i,
+  );
+  const closingPhoto = otherPhotos[otherPhotos.length - 1] ?? heroImage;
+
+  const prices = units.map((u) => u.price_per_night).filter((p): p is number => p != null && p > 0);
+  const capacities = units.map((u) => u.capacity).filter((c): c is number => c != null && c > 0);
+  const facts = [
+    prices.length ? { value: formatPeso(Math.min(...prices)), label: "a night, starting rate" } : null,
+    units.length ? { value: String(units.length), label: units.length === 1 ? "private unit" : "private units" } : null,
+    capacities.length ? { value: `Up to ${Math.max(...capacities)}`, label: "guests per unit" } : null,
+  ].filter((f): f is { value: string; label: string } => f !== null);
+
   const hasCoords = residence.latitude != null && residence.longitude != null;
-  const coverImage = residence.cover_image_url ?? "/images/Cover.png";
+  const place = hasCoords ? `${residence.latitude},${residence.longitude}` : residence.address;
+  const hasAmenities = amenities.length > 0 || inclusions.length > 0;
+
+  const navLinks = [
+    { label: "Stays", href: "#gallery" as const },
+    ...(hasAmenities ? [{ label: "Amenities", href: "#amenities" as const }] : []),
+    { label: "Availability", href: "#bookings" as const },
+    ...(place ? [{ label: "Location", href: "#location" as const }] : []),
+  ];
+
+  const longDescription = (residence.description?.length ?? 0) > 220;
 
   return (
-    <div className="bg-white min-h-screen text-slate-900">
-      {/* Floating nav */}
-      <nav className="fixed top-0 left-0 right-0 z-50 flex justify-center pt-4 px-4 pointer-events-none">
-        <div className="flex items-center bg-black/30 backdrop-blur-xl border border-white/15 rounded-full px-2 py-1.5 pointer-events-auto shadow-2xl shadow-black/30">
-          {NAV_LINKS.map(({ label, href, Icon }) => (
-            <a
-              key={href}
-              href={href}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-white/75 hover:bg-white/15 hover:text-white transition-all"
-            >
-              {/* Mobile: icon only */}
-              <Icon className="h-3.5 w-3.5 sm:hidden shrink-0" />
-              {/* Desktop: label only */}
-              <span className="hidden sm:inline">{label}</span>
-            </a>
-          ))}
-        </div>
-      </nav>
+    <div className="min-h-[100dvh] overflow-x-clip">
+      <RevealObserver />
+      <ResidenceNav name={residence.name} links={navLinks} messengerHref={messengerHref} />
 
-      {/* Hero */}
-      <section id="hero" className="relative h-screen flex flex-col items-center justify-center overflow-hidden">
-        <div className="absolute inset-0">
-          <Image src={coverImage} alt={residence.name} fill className="object-cover" priority />
-        </div>
-        <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/30 to-black/75" />
+      <main>
+        {/* Hero */}
+        <section id="hero" className="px-2 pt-2 sm:px-3 sm:pt-3">
+          <div className="relative isolate flex h-[calc(100svh-0.5rem)] max-h-[960px] min-h-[560px] flex-col justify-end overflow-hidden rounded-[28px] bg-primary sm:h-[calc(100svh-0.75rem)] sm:rounded-[32px]">
+            {heroImage ? (
+              <Image
+                src={heroImage}
+                alt={`${residence.name}, exterior`}
+                fill
+                priority
+                sizes="100vw"
+                className="pub-hero-photo -z-10 object-cover"
+              />
+            ) : (
+              <div className="absolute inset-0 -z-10 grid place-items-center text-[color:var(--pub-on-photo)] opacity-15">
+                <BrandMark size={220} className="text-current" />
+              </div>
+            )}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,rgb(var(--pub-shadow)/0.82)_0%,rgb(var(--pub-shadow)/0.3)_42%,rgb(var(--pub-shadow)/0)_68%,rgb(var(--pub-shadow)/0.32)_100%)]"
+            />
 
-        <div className="relative z-10 px-6 max-w-3xl mx-auto text-center space-y-4">
-          <p className="text-white/70 text-xs uppercase tracking-[0.3em] font-semibold">Transient Accommodation</p>
-          <h1 className="text-5xl sm:text-7xl md:text-8xl font-black text-white uppercase tracking-tight leading-[0.9] drop-shadow-2xl">
-            {residence.name}
-          </h1>
-          {residence.address && (
-            <p className="flex items-center justify-center gap-1.5 text-white/70 text-xs sm:text-sm font-medium">
-              <MapPin className="h-3.5 w-3.5 shrink-0" />
-              {residence.address}
-            </p>
-          )}
-          <div className="flex flex-wrap gap-3 justify-center pt-2">
-            <a
-              href="#bookings"
-              className="px-7 py-3 rounded-full bg-blue-700 hover:bg-blue-500 text-white text-sm font-bold transition-all shadow-xl shadow-black/30 hover:-translate-y-0.5"
-            >
-              Check Availability
-            </a>
-            <a
-              href="#contact"
-              className="px-7 py-3 rounded-full bg-white/20 backdrop-blur-sm border border-white/40 text-white text-sm font-bold hover:bg-white/30 transition-all"
-            >
-              Contact Us
-            </a>
-          </div>
-        </div>
-      </section>
-
-      {/* Description strip */}
-      {residence.description && (
-        <section className="py-16 px-6 bg-white">
-          <div className="max-w-2xl mx-auto text-center">
-            <p className="text-slate-500 text-base sm:text-lg leading-relaxed">{residence.description}</p>
+            <div className="mx-auto w-full max-w-[1320px] px-5 pb-24 text-[color:var(--pub-on-photo)] sm:px-8 sm:pb-28 lg:pb-32">
+              <h1 className="font-display pub-rise max-w-[15ch] text-[clamp(2.75rem,8.5vw,6.25rem)] leading-[0.95] tracking-[-0.035em] text-balance">
+                {residence.name}
+              </h1>
+              {residence.address && (
+                <p
+                  className="pub-rise mt-5 flex max-w-[46ch] items-start gap-2 text-[0.95rem] leading-snug opacity-90 sm:text-base"
+                  style={{ "--reveal-delay": "120ms" } as React.CSSProperties}
+                >
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  {residence.address}
+                </p>
+              )}
+              <div
+                className="pub-rise mt-8 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap"
+                style={{ "--reveal-delay": "220ms" } as React.CSSProperties}
+              >
+                <a
+                  href="#bookings"
+                  className="pub-press inline-flex h-12 items-center justify-center rounded-full bg-[var(--pub-on-photo)] px-4 text-[0.95rem] font-semibold sm:px-6 text-[color:var(--lb-ink)] hover:bg-[var(--lb-mist)]"
+                >
+                  Check availability
+                </a>
+                <a
+                  href={messengerHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="pub-press inline-flex h-12 items-center justify-center gap-2 rounded-full border border-[rgb(255_255_255/0.4)] bg-[rgb(255_255_255/0.1)] px-4 text-[0.95rem] sm:px-6 font-semibold backdrop-blur-md hover:bg-[rgb(255_255_255/0.2)]"
+                >
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                  Message us
+                </a>
+              </div>
+            </div>
           </div>
         </section>
-      )}
 
-      {/* Amenities */}
-      <section id="amenities" className="py-20 px-6 bg-slate-50">
-        <div className="max-w-5xl mx-auto">
-          <SectionLabel>Features</SectionLabel>
-          <SectionTitle>Amenities</SectionTitle>
-          <div className="mt-10">
-            {amenities.length > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {amenities.map((a) => (
-                  <div
-                    key={a.id}
-                    className="group flex items-center gap-3 bg-white border border-slate-100 hover:border-indigo-200 hover:shadow-md rounded-2xl p-4 transition-all"
-                  >
-                    <span className="w-7 h-7 rounded-xl bg-indigo-50 flex items-center justify-center shrink-0 group-hover:bg-indigo-100 transition-colors">
-                      <Check className="h-3.5 w-3.5 text-indigo-600" strokeWidth={2.5} />
-                    </span>
-                    <span className="text-sm font-medium text-slate-700">{a.name}</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-slate-400 text-sm text-center py-8">No amenities listed yet.</p>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Inclusions */}
-      <section id="inclusions" className="py-20 px-6 bg-white">
-        <div className="max-w-5xl mx-auto">
-          <SectionLabel>Package</SectionLabel>
-          <SectionTitle>What&apos;s Included</SectionTitle>
-          <div className="mt-10">
-            {inclusions.length > 0 ? (
-              <ul className="grid sm:grid-cols-2 gap-3">
-                {inclusions.map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex items-start gap-3 bg-slate-50 border border-slate-100 rounded-2xl p-4"
-                  >
-                    <span className="w-5 h-5 rounded-full bg-indigo-100 flex items-center justify-center shrink-0 mt-0.5">
-                      <Check className="h-3 w-3 text-indigo-600" strokeWidth={3} />
-                    </span>
-                    <span className="text-sm text-slate-600 leading-relaxed">{item.description}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-slate-400 text-sm text-center py-8">No inclusions listed yet.</p>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Gallery */}
-      <section id="gallery" className="py-20 px-6 bg-slate-50">
-        <div className="max-w-5xl mx-auto">
-          <SectionLabel>Spaces</SectionLabel>
-          <SectionTitle>Unit Gallery</SectionTitle>
-          <div className="mt-10">
-            <UnitGallery units={unitsWithImages} />
-          </div>
-        </div>
-      </section>
-
-      {/* Bookings */}
-      <section id="bookings" className="py-20 px-6 bg-white">
-        <div className="max-w-5xl mx-auto">
-          <SectionLabel>Availability</SectionLabel>
-          <SectionTitle>Booking Calendar</SectionTitle>
-          <p className="text-slate-400 text-sm mt-3 mb-10 text-center">
-            Highlighted dates are already reserved. Contact us to confirm your preferred dates.
-          </p>
-          <div className="bg-slate-50 border border-slate-100 rounded-3xl p-6 sm:p-8 shadow-sm">
-            <AvailabilityCalendar
-              bookings={bookings.map((b) => ({
-                check_in: b.check_in,
-                check_out: b.check_out,
-                unit_name: b.units?.name ?? "Unit",
-              }))}
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* Location */}
-      <section id="location" className="py-20 px-6 bg-slate-50">
-        <div className="max-w-5xl mx-auto">
-          <SectionLabel>Find Us</SectionLabel>
-          <SectionTitle>Location</SectionTitle>
-          {residence.address && (
-            <p className="flex items-center justify-center gap-2 text-slate-400 text-sm mt-3 mb-10">
-              <MapPin className="h-4 w-4 text-indigo-500 shrink-0" />
-              {residence.address}
-            </p>
-          )}
-          {hasCoords ? (
-            <div className="rounded-3xl overflow-hidden border border-slate-200 aspect-video shadow-sm">
-              <iframe
-                title="Map"
-                width="100%"
-                height="100%"
-                loading="lazy"
-                src={`https://www.google.com/maps?q=${residence.latitude},${residence.longitude}&output=embed`}
-                className="border-0"
-              />
-            </div>
-          ) : (
-            <div className="rounded-3xl bg-white border border-slate-100 aspect-video flex items-center justify-center">
-              <p className="text-slate-300 text-sm">Map location not configured yet.</p>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* Footer / Contact */}
-      <footer id="contact" className="bg-slate-900 text-white py-24 px-6">
-        <div className="max-w-2xl mx-auto text-center space-y-10">
-          <div className="space-y-4">
-            <p className="text-indigo-400 text-xs uppercase tracking-[0.3em] font-semibold">Get in Touch</p>
-            <h2 className="text-4xl sm:text-6xl font-black uppercase tracking-tight leading-tight">{residence.name}</h2>
-            {residence.address && (
-              <p className="flex items-center justify-center gap-2 text-white/40 text-sm">
-                <MapPin className="h-4 w-4 text-indigo-400 shrink-0" />
-                {residence.address}
-              </p>
-            )}
-          </div>
-          <div className="space-y-5">
-            <p className="text-white/50 text-sm max-w-sm mx-auto leading-relaxed">
-              Have questions or want to book a stay? Message us directly on Facebook Messenger.
-            </p>
-            <a
-              href={messengerLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2.5 px-8 py-3.5 bg-[#0084FF] hover:bg-[#0095ff] text-white font-bold rounded-full transition-all shadow-xl shadow-blue-900/40 hover:-translate-y-0.5 text-sm"
+        {/* Facts, overlapping the hero's bottom edge */}
+        {facts.length > 0 && (
+          <div className="relative z-10 mx-auto -mt-14 max-w-[1320px] px-5 sm:-mt-16 sm:px-8">
+            <dl
+              className="pub-rise grid rounded-[24px] bg-card p-2 shadow-[0_1px_0_var(--color-border),0_24px_48px_-24px_rgb(var(--pub-shadow)/0.4)] sm:ml-auto sm:w-fit"
+              style={
+                { "--reveal-delay": "320ms", gridTemplateColumns: `repeat(${facts.length}, minmax(0, 1fr))` } as React.CSSProperties
+              }
             >
-              <MessageCircle className="h-4 w-4" />
-              Message Us on Messenger
-            </a>
+              {facts.map((f, i) => (
+                <div key={f.label} className={cn("px-3 py-3 sm:px-7 sm:py-4", i > 0 && "border-l border-border")}>
+                  <dt className="sr-only">{f.label}</dt>
+                  <dd className="font-display text-xl leading-tight tabular-nums whitespace-nowrap sm:text-2xl">{f.value}</dd>
+                  <dd className="mt-1 text-xs leading-snug text-muted-foreground sm:text-sm">{f.label}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
-          <div className="pt-8 border-t border-white/[0.08] text-white/20 text-xs">
-            © {new Date().getFullYear()} {residence.name}. All rights reserved.
+        )}
+
+        {/* Intro */}
+        {residence.description && (
+          <section aria-label="About" className="mx-auto max-w-[1320px] px-5 pt-20 sm:px-8 md:pt-28">
+            <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-16">
+              <div data-reveal className={cn("lg:col-span-6", collage.length === 0 && "lg:col-span-9")}>
+                <p
+                  className={cn(
+                    "text-pretty",
+                    longDescription
+                      ? "max-w-[60ch] text-lg leading-relaxed text-muted-foreground md:text-xl"
+                      : "font-display max-w-[18ch] text-[clamp(2rem,5vw,3.75rem)] leading-[1.04] tracking-[-0.03em]",
+                  )}
+                >
+                  {residence.description}
+                </p>
+              </div>
+              {collage.length > 0 && (
+                <div data-reveal className="relative pb-10 lg:col-span-6 lg:pb-14" style={{ "--reveal-delay": "120ms" } as React.CSSProperties}>
+                  <div className="relative ml-auto aspect-[4/5] w-[74%] overflow-hidden rounded-[28px] bg-[var(--lb-mist)] md:aspect-[5/4] md:w-[70%] lg:aspect-[4/5]">
+                    <Image src={collage[0]} alt={`Inside ${residence.name}`} fill sizes="(max-width: 1024px) 70vw, 34vw" className="object-cover" />
+                  </div>
+                  {collage[1] && (
+                    <div className="absolute bottom-0 left-0 aspect-square w-[46%] overflow-hidden rounded-[22px] bg-[var(--lb-mist)] ring-[6px] ring-[color:var(--pub-paper)] md:w-[38%] lg:w-[44%]">
+                      <Image src={collage[1]} alt={`Another view of ${residence.name}`} fill sizes="(max-width: 1024px) 45vw, 22vw" className="object-cover" />
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* Stays */}
+        <section id="gallery" className="scroll-mt-20 pt-24 md:pt-32">
+          <div className="mx-auto max-w-[1320px] px-5 sm:px-8">
+            <SectionHeading
+              title="Choose your stay"
+              body={
+                units.length > 1
+                  ? `${units.length} private units, each with its own photos. Open any photo to see the whole place.`
+                  : "Open any photo to see the whole place."
+              }
+            />
+            <div className="mt-10 md:mt-12">
+              <UnitGallery units={units} />
+            </div>
           </div>
+        </section>
+
+        {/* Amenities + inclusions */}
+        {hasAmenities && (
+          <section id="amenities" aria-label="Amenities" className="mx-auto max-w-[1320px] scroll-mt-20 px-5 pt-24 sm:px-8 md:pt-32">
+            <div className="grid gap-4 lg:grid-cols-12 lg:gap-5">
+              {amenities.length > 0 && (
+                <div
+                  data-reveal
+                  className={cn(
+                    "rounded-[32px] bg-card p-7 shadow-[0_1px_0_var(--color-border)] sm:p-10",
+                    inclusions.length > 0 ? "lg:col-span-7" : "lg:col-span-12",
+                  )}
+                >
+                  <h2 className="font-display text-[clamp(1.75rem,3.5vw,2.5rem)] leading-tight tracking-[-0.02em]">Amenities</h2>
+                  <ul className="mt-8 grid gap-x-8 gap-y-5 sm:grid-cols-2">
+                    {amenities.map((a) => {
+                      const Icon = amenityIcon(a.name);
+                      return (
+                        <li key={a.id} className="flex items-center gap-4">
+                          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-[var(--pub-open)] text-[color:var(--color-accent)]">
+                            <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                          </span>
+                          <span className="font-medium leading-snug">{a.name}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+              {inclusions.length > 0 && (
+                <div
+                  id="inclusions"
+                  data-reveal
+                  style={{ "--reveal-delay": "100ms" } as React.CSSProperties}
+                  className={cn(
+                    "relative isolate overflow-hidden rounded-[32px] bg-primary p-7 text-primary-foreground sm:p-10",
+                    amenities.length > 0 ? "lg:col-span-5" : "lg:col-span-12",
+                  )}
+                >
+                  <div
+                    aria-hidden="true"
+                    className="absolute -top-24 -right-24 -z-10 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgb(255_255_255/0.16),transparent_70%)]"
+                  />
+                  <h2 className="font-display text-[clamp(1.75rem,3.5vw,2.5rem)] leading-tight tracking-[-0.02em]">
+                    Included in every stay
+                  </h2>
+                  <ul className="mt-8 space-y-5">
+                    {inclusions.map((item) => {
+                      const Icon = amenityIcon(item.description);
+                      return (
+                        <li key={item.id} className="flex items-start gap-4">
+                          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-[rgb(255_255_255/0.12)]">
+                            <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                          </span>
+                          <span className="pt-2.5 leading-snug opacity-95">{item.description}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* Availability */}
+        <section id="bookings" className="mx-auto max-w-[1320px] scroll-mt-20 px-5 pt-24 sm:px-8 md:pt-32">
+          <div className="grid gap-10 xl:grid-cols-12 xl:gap-12">
+            <div data-reveal className="xl:col-span-4">
+              <div className="xl:sticky xl:top-28">
+                <SectionHeading
+                  title="Check the dates"
+                  className="xl:text-5xl"
+                  body="Each square is one night. Check-out days stay open for the next guest. Message us with your dates to reserve."
+                />
+                <a
+                  href={messengerHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="pub-press mt-8 hidden h-12 items-center gap-2 rounded-full bg-primary px-6 text-[0.95rem] font-semibold text-primary-foreground hover:bg-[var(--pub-teal-hover)] md:inline-flex"
+                >
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                  Message us
+                </a>
+              </div>
+            </div>
+            <div data-reveal className="xl:col-span-8" style={{ "--reveal-delay": "100ms" } as React.CSSProperties}>
+              <AvailabilityCalendar units={units.map(({ id, name }) => ({ id, name }))} bookings={bookings} today={today} />
+            </div>
+          </div>
+        </section>
+
+        {/* Location */}
+        {place && (
+          <section id="location" className="mx-auto max-w-[1320px] scroll-mt-20 px-5 pt-24 sm:px-8 md:pt-32">
+            <SectionHeading title="Where you'll stay" />
+            <div data-reveal className="relative mt-10 md:mt-12">
+              <div className="h-[360px] overflow-hidden rounded-[32px] bg-[var(--lb-mist)] sm:h-[440px] lg:h-[540px]">
+                <iframe
+                  title={`Map showing ${residence.name}`}
+                  loading="lazy"
+                  src={`https://www.google.com/maps?q=${encodeURIComponent(place)}&output=embed`}
+                  className="h-full w-full border-0"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+              </div>
+              <div className="mt-4 rounded-[24px] bg-card p-6 shadow-[0_1px_0_var(--color-border),0_24px_48px_-24px_rgb(var(--pub-shadow)/0.45)] md:absolute md:bottom-6 md:left-6 md:mt-0 md:max-w-sm">
+                <p className="font-display text-xl leading-tight">{residence.name}</p>
+                {residence.address && <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{residence.address}</p>}
+                <a
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="pub-press mt-5 inline-flex h-11 items-center gap-2 rounded-full border border-[color:var(--pub-line-strong)] px-5 text-sm font-semibold hover:border-[color:var(--color-accent)] hover:text-[color:var(--color-accent)]"
+                >
+                  <Navigation className="h-4 w-4" aria-hidden="true" />
+                  Get directions
+                </a>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Contact */}
+        <section id="contact" className="mx-auto max-w-[1320px] px-5 pt-24 sm:px-8 md:pt-32">
+          <div
+            data-reveal
+            className="relative isolate grid overflow-hidden rounded-[32px] bg-primary text-primary-foreground lg:grid-cols-2"
+          >
+            <div className="order-2 flex flex-col justify-center p-8 sm:p-12 lg:order-1 lg:p-16">
+              <h2 className="font-display max-w-[16ch] text-[clamp(2.25rem,5vw,4rem)] leading-[1] tracking-[-0.035em] text-balance">
+                Stay at {residence.name}
+              </h2>
+              <p className="mt-5 max-w-[42ch] text-base leading-relaxed opacity-85 sm:text-lg">
+                Send your dates and the number of guests on Messenger. The host confirms the rate and your booking.
+              </p>
+              <a
+                href={messengerHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="pub-press mt-8 inline-flex h-12 w-fit items-center gap-2 rounded-full bg-[var(--pub-on-photo)] px-6 text-[0.95rem] font-semibold text-[color:var(--lb-ink)] hover:bg-[var(--lb-mist)]"
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                Message us
+                <ArrowUpRight className="h-4 w-4 opacity-60" aria-hidden="true" />
+              </a>
+            </div>
+            {closingPhoto && (
+              <div className="relative order-1 aspect-[16/10] lg:order-2 lg:aspect-auto lg:min-h-[460px]">
+                <Image src={closingPhoto} alt={`${residence.name}`} fill sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
+              </div>
+            )}
+          </div>
+        </section>
+      </main>
+
+      <footer className="mx-auto flex max-w-[1320px] flex-col gap-6 px-5 pt-16 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:flex-row sm:items-end sm:justify-between sm:px-8 md:pb-12">
+        <div>
+          <p className="font-display text-lg">{residence.name}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            &copy; {new Date().getFullYear()} {residence.name}
+          </p>
         </div>
+        <Link href="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+          Listed on
+          <BrandLogo size={18} />
+        </Link>
       </footer>
     </div>
   );
 }
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
+function SectionHeading({ title, body, className }: { title: string; body?: string; className?: string }) {
   return (
-    <p className="text-indigo-600 text-xs font-semibold uppercase tracking-[0.3em] text-center mb-2">{children}</p>
+    <div data-reveal>
+      <h2 className={cn("font-display text-[clamp(2.25rem,5.5vw,4rem)] leading-[1] tracking-[-0.035em] text-balance", className)}>
+        {title}
+      </h2>
+      {body && <p className="mt-4 max-w-[52ch] text-base leading-relaxed text-muted-foreground md:text-lg">{body}</p>}
+    </div>
   );
-}
-
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <h2 className="text-3xl sm:text-4xl font-black text-slate-900 text-center tracking-tight">{children}</h2>;
 }
