@@ -19,6 +19,7 @@ import AmountInput from "@/components/admin/AmountInput";
 import { Selector } from "@astryxdesign/core/Selector";
 import { useToast } from "@astryxdesign/core/Toast";
 import type { Residence } from "@/types";
+import { useSheetPresentation } from "@/lib/sheet-presentation";
 
 const UNIT_TYPE_OPTIONS = ["room", "suite", "cottage", "villa", "other"].map((t) => ({
   value: t,
@@ -47,6 +48,8 @@ interface UnitFormProps {
 export default function UnitForm({ residences, unitId, defaultValues }: UnitFormProps) {
   const router = useRouter();
   const showToast = useToast();
+  // Bottom sheets only on phones held upright (see src/lib/sheet-presentation.ts).
+  const sheetPresentation = useSheetPresentation();
   const isEditing = !!unitId;
 
   const {
@@ -103,7 +106,7 @@ export default function UnitForm({ residences, unitId, defaultValues }: UnitForm
                 label="Residence"
                 isRequired
                 width="100%"
-                presentation="adaptive"
+                presentation={sheetPresentation}
                 placeholder="Select residence…"
                 options={residences.map((r) => ({ value: r.id, label: r.name }))}
                 value={field.value || undefined}
@@ -138,7 +141,7 @@ export default function UnitForm({ residences, unitId, defaultValues }: UnitForm
                   label="Unit Type"
                   isRequired
                   width="100%"
-                  presentation="adaptive"
+                  presentation={sheetPresentation}
                   options={UNIT_TYPE_OPTIONS}
                   value={field.value}
                   onChange={(v) => v && field.onChange(v as FormData["unit_type"])}

@@ -29,6 +29,7 @@ import RowsSkeleton from "@/components/admin/RowsSkeleton";
 import type { BookingStatusFilter } from "@/lib/booking-status";
 import type { Booking } from "@/types";
 import { Icon } from "@/components/Icon";
+import { useSheetPresentation } from "@/lib/sheet-presentation";
 
 interface BookingRow extends Booking {
   units: { name: string } | null;
@@ -50,6 +51,8 @@ const statusOptions = [
 export default function BookingsPageClient({ bookings, status }: Props) {
   const router = useRouter();
   const showToast = useToast();
+  // Bottom sheets only on phones held upright (see src/lib/sheet-presentation.ts).
+  const sheetPresentation = useSheetPresentation();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [bulkStatus, setBulkStatus] = useState<string>("confirmed");
@@ -176,7 +179,7 @@ export default function BookingsPageClient({ bookings, status }: Props) {
                   isLabelHidden
                   size="sm"
                   width="100%"
-                  presentation="adaptive"
+                  presentation={sheetPresentation}
                   options={statusOptions}
                   value={bulkStatus}
                   onChange={(value) => {

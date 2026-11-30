@@ -43,6 +43,7 @@ import { Stepper, Step } from "@astryxdesign/core/Stepper";
 import { Icon } from "@astryxdesign/core/Icon";
 import { ArrowLeft, ArrowRight, Check, Minus, Plus, ScanText, Upload } from "lucide-react";
 import type { OcrExtractedData, Unit } from "@/types";
+import { useSheetPresentation } from "@/lib/sheet-presentation";
 
 const STATUS_OPTIONS = [
   { value: "pending", label: "Pending" },
@@ -110,6 +111,8 @@ export default function BookingForm({
 }: BookingFormProps) {
   const router = useRouter();
   const showToast = useToast();
+  // Bottom sheets only on phones held upright (see src/lib/sheet-presentation.ts).
+  const sheetPresentation = useSheetPresentation();
   const isEditing = !!bookingId;
 
   const [ocrSource, setOcrSource] = useState<"manual" | "ocr">(source);
@@ -525,7 +528,7 @@ export default function BookingForm({
                           label="Unit"
                           isRequired
                           width="100%"
-                          presentation="adaptive"
+                          presentation={sheetPresentation}
                           placeholder="Select unit…"
                           options={units.map((unit) => ({ value: unit.id, label: unit.name }))}
                           value={field.value || undefined}
@@ -704,7 +707,7 @@ export default function BookingForm({
                       label="Status"
                       isRequired
                       width="100%"
-                      presentation="adaptive"
+                      presentation={sheetPresentation}
                       options={STATUS_OPTIONS}
                       value={field.value}
                       onChange={(v) => v && field.onChange(v as FormData["status"])}
