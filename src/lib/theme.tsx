@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useLayoutEffect, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
+import { usePathname } from "next/navigation";
 
 type Theme = "light" | "dark";
 /** What the admin chose; "system" follows `prefers-color-scheme`. */
@@ -68,6 +69,9 @@ function subscribeSystem(onChange: () => void) {
 
 const noopSubscribe = () => () => {};
 
+/** Routes that are always light, whatever the saved preference (the preference is kept). */
+const ALWAYS_LIGHT = ["/admin/login"];
+
 export function ThemeContextProvider({ children }: { children: React.ReactNode }) {
   const preference = useSyncExternalStore(subscribeStored, readStored, () => "dark" as const);
   const systemIsDark = useSyncExternalStore(
@@ -78,7 +82,10 @@ export function ThemeContextProvider({ children }: { children: React.ReactNode }
   // False during hydration: the head script already set the right class, and the server
   // snapshot ("dark") must not overwrite it on the first commit.
   const isReady = useSyncExternalStore(noopSubscribe, () => true, () => false);
-  const theme = resolve(preference, systemIsDark);
+  // usePathname also works during SSR, so the server renders these routes light too.
+  const pathname = usePathname();
+  const forcedLight = ALWAYS_LIGHT.some((p) => pathname?.startsWith(p));
+  const theme = forcedLight ? "light" : resolve(preference, systemIsDark);
 
   // Layout effect, so the class lands inside flushSync (and so inside the view transition).
   // data-theme is kept in step because the root layout's head script sets it before paint.

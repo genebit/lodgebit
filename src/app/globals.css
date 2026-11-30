@@ -656,3 +656,184 @@ html[data-page-bg]:not([data-page-bg="default"])
   --color-background-body: var(--lb-page-bg);
   background-color: var(--lb-page-bg);
 }
+
+/* Login showcase (src/components/admin/LoginShowcase.tsx): an isometric desk of captured
+   Lodgebit screens around a laptop. Static, light only (the login page is always light).
+   Orthographic 3D (no perspective). Sizes use --u, a fraction of the scene width (1/2100
+   on the lg panel, 1/2400 in the banner below lg, capped by the banner's height), so the
+   desk scales with its box. The tiles sit in one strict grid (720 x 450 tiles, 120 gap,
+   840 x 570 pitch); a laptop (column 2), a tablet and a phone sit on the desk and the cells
+   they cover are left empty in the component. Laptop colours come from the Mirage ramp; shadows use the ink. */
+@layer components {
+  .ls-scene {
+    --u: calc(100cqw / 2100);
+    --ls-desk-top: 44%;
+    position: relative;
+    overflow: hidden;
+    container-type: size;
+    -webkit-mask-image: radial-gradient(ellipse 78% 72% at 50% 46%, black 52%, transparent 100%);
+    mask-image: radial-gradient(ellipse 78% 72% at 50% 46%, black 52%, transparent 100%);
+  }
+  /* Compact: below lg the scene is a short banner above the form. */
+  @media (width < 64rem) {
+    .ls-scene {
+      /* The three devices together span ~1360u high and are centred on the desk centre: size
+         the desk so they fit the banner (by width, capped by height) and centre it. */
+      --u: min(calc(100cqw / 2400), calc(100cqh / 1450));
+      --ls-desk-top: 50%;
+      -webkit-mask-image: radial-gradient(ellipse 72% 85% at 50% 50%, black 40%, transparent 100%);
+      mask-image: radial-gradient(ellipse 72% 85% at 50% 50%, black 40%, transparent 100%);
+    }
+  }
+  .ls-desk {
+    position: absolute;
+    left: 50%;
+    top: var(--ls-desk-top);
+    width: calc(var(--u) * 2600);
+    height: calc(var(--u) * 2100);
+    transform: translate(-50%, -50%) rotateX(54deg) rotateZ(-38deg);
+    transform-style: preserve-3d;
+  }
+  /* Columns at desk x -740 + 840k (column 2, 940..1660, is centred on the laptop);
+     rows at desk y -1000 + 570k. */
+  .ls-grid {
+    position: absolute;
+    left: calc(var(--u) * -740);
+    top: calc(var(--u) * -1000);
+    display: grid;
+    grid-template-columns: repeat(6, calc(var(--u) * 720));
+    grid-auto-rows: calc(var(--u) * 450);
+    gap: calc(var(--u) * 120);
+  }
+  .ls-tile {
+    overflow: hidden;
+    border-radius: calc(var(--u) * 14);
+    background: var(--color-background-card);
+    box-shadow:
+      0 0 0 1px var(--color-border),
+      calc(var(--u) * 14) calc(var(--u) * 22) calc(var(--u) * 46) color-mix(in oklab, var(--lb-ink) 16%, transparent);
+  }
+  /* Tablet and phone, lying flat on the desk, slightly raised, with an edge (offset
+     box-shadow) and a soft ink shadow. Tablet: desk (140, 780), 640 x 880 (screen 584 x 824,
+     about iPad portrait). Phone: desk (1840, 1215), 280 x 580 (screen 252 x 552, 390 x 844). */
+  .ls-device {
+    position: absolute;
+    background: var(--brand-mirage-900);
+    box-shadow:
+      inset 0 0 0 calc(var(--u) * 3) var(--brand-mirage-600),
+      0 calc(var(--u) * 10) 0 var(--brand-mirage-700),
+      calc(var(--u) * 26) calc(var(--u) * 40) calc(var(--u) * 70) color-mix(in oklab, var(--lb-ink) 28%, transparent);
+    transform: translateZ(calc(var(--u) * 16));
+  }
+  .ls-device-screen {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--color-background-card);
+  }
+  .ls-tablet {
+    left: calc(var(--u) * 140);
+    top: calc(var(--u) * 780);
+    width: calc(var(--u) * 640);
+    height: calc(var(--u) * 880);
+    padding: calc(var(--u) * 28);
+    border-radius: calc(var(--u) * 52);
+  }
+  .ls-tablet .ls-device-screen {
+    border-radius: calc(var(--u) * 26);
+  }
+  .ls-phone {
+    left: calc(var(--u) * 1840);
+    top: calc(var(--u) * 1215);
+    width: calc(var(--u) * 280);
+    height: calc(var(--u) * 580);
+    padding: calc(var(--u) * 12);
+    border-radius: calc(var(--u) * 46);
+  }
+  .ls-phone .ls-device-screen {
+    border-radius: calc(var(--u) * 36);
+  }
+  /* Phone: the camera island. */
+  .ls-phone .ls-device-screen::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--u) * 10);
+    left: 50%;
+    width: calc(var(--u) * 78);
+    height: calc(var(--u) * 22);
+    translate: -50% 0;
+    border-radius: 999px;
+    background: var(--brand-mirage-900);
+  }
+  .ls-laptop-shadow {
+    position: absolute;
+    left: calc(var(--u) * 870);
+    top: calc(var(--u) * 900);
+    width: calc(var(--u) * 860);
+    height: calc(var(--u) * 600);
+    border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--lb-ink) 30%, transparent), transparent);
+  }
+  .ls-laptop {
+    position: absolute;
+    left: calc(var(--u) * 910);
+    top: calc(var(--u) * 900);
+    width: calc(var(--u) * 780);
+    height: calc(var(--u) * 520);
+    transform-style: preserve-3d;
+    transform: translateZ(calc(var(--u) * 30));
+  }
+  .ls-base {
+    position: absolute;
+    inset: 0;
+    border-radius: calc(var(--u) * 30);
+    background: linear-gradient(150deg, var(--brand-mirage-500), var(--brand-mirage-700) 70%);
+    box-shadow:
+      inset 0 0 0 calc(var(--u) * 3) rgb(255 255 255 / 0.1),
+      0 calc(var(--u) * 12) 0 var(--brand-mirage-900);
+  }
+  .ls-keys {
+    position: absolute;
+    left: 7%;
+    right: 7%;
+    top: 9%;
+    height: 47%;
+    border-radius: calc(var(--u) * 10);
+    background-color: var(--brand-mirage-900);
+    background-image:
+      repeating-linear-gradient(90deg, transparent 0 calc(var(--u) * 44), var(--brand-mirage-600) calc(var(--u) * 44) calc(var(--u) * 50)),
+      repeating-linear-gradient(180deg, transparent 0 calc(var(--u) * 40), var(--brand-mirage-600) calc(var(--u) * 40) calc(var(--u) * 46));
+    box-shadow: 0 0 0 calc(var(--u) * 6) var(--brand-mirage-600);
+  }
+  .ls-pad {
+    position: absolute;
+    left: 32%;
+    right: 32%;
+    top: 63%;
+    bottom: 7%;
+    border-radius: calc(var(--u) * 14);
+    background: rgb(255 255 255 / 0.06);
+    box-shadow: inset 0 0 0 calc(var(--u) * 2) rgb(255 255 255 / 0.08);
+  }
+  .ls-lid {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: calc(var(--u) * 500);
+    padding: calc(var(--u) * 16);
+    border-radius: calc(var(--u) * 26) calc(var(--u) * 26) calc(var(--u) * 6) calc(var(--u) * 6);
+    background: var(--brand-mirage-900);
+    box-shadow: inset 0 0 0 calc(var(--u) * 3) var(--brand-mirage-600);
+    transform-origin: bottom center;
+    transform: rotateX(-74deg);
+  }
+  .ls-screen {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: calc(var(--u) * 12);
+    background: var(--brand-mirage-900);
+  }
+}

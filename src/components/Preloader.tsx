@@ -7,8 +7,9 @@
 // fades it in, then out over 200ms before it unmounts. Colours come from the brand kit tokens
 // --lb-mark, --lb-orange and --lb-ink (globals.css), which switch for dark mode. Under
 // prefers-reduced-motion the finished mark and "Loading..." show still.
-// Used by the root layout (initial load, hidden by an inline script on window load) and by
-// NavigationLoader (page changes that take longer than a moment).
+// Used by the root layout (initial load: PreloaderDismiss hides it once React has mounted,
+// with an inline script on window load as the no-JS fallback) and by NavigationLoader (page
+// changes that take longer than a moment).
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -76,4 +77,47 @@ export function PreloaderOverlay({ isVisible }: { isVisible: boolean }) {
       <Preloader />
     </div>
   );
+}
+
+/**
+ * Hides the initial-load overlay (#page-preloader in the root layout) as soon as React has
+ * mounted, instead of waiting for window load. Window load waits for every image, iframe and
+ * pending request, so one slow or hanging request (a stale service worker, a cold image
+ * optimizer, a dev rebuild) used to leave "Loading..." up indefinitely. Runs on every mount
+ * and re-queries the node, so it also hides a #page-preloader that React re-created on the
+ * client after a hydration mismatch. The inline script's hide on window load stays as the
+ * fallback when JavaScript fails.
+ */
+export function PreloaderDismiss() {
+  useEffect(() => {
+    let frame = requestAnimationFrame(() => {
+      // Second frame: the hydrated page has painted once under the overlay.
+      frame = requestAnimationFrame(() => {
+        const el = document.getElementById("page-preloader");
+        if (!el || el.style.display === "none") return;
+        el.setAttribute("data-hidden", "");
+        window.setTimeout(() => {
+          el.style.display = "none";
+        }, 250);
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return null;
+}
+
+/**
+ * Development only: unregisters any service worker left on this origin by an earlier
+ * production build (next-pwa writes public/sw.js; `pnpm dev` does not register one). A
+ * leftover worker keeps intercepting requests with stale caching rules and can leave the
+ * page waiting on requests. Renders nothing; does nothing in production.
+ */
+export function DevServiceWorkerReset() {
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development" || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.getRegistrations().then((registrations) => {
+      for (const registration of registrations) registration.unregister();
+    });
+  }, []);
+  return null;
 }

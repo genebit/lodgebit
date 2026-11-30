@@ -4,7 +4,7 @@ import "./globals.css";
 import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import Providers from "@/providers";
 import PaceLoader from "@/components/PaceLoader";
-import { Preloader } from "@/components/Preloader";
+import { DevServiceWorkerReset, Preloader, PreloaderDismiss } from "@/components/Preloader";
 
 // Base font for all UI text and the wordmark (wired into the Astryx theme's
 // --font-family-body token). Variable, so 500/600/700/800 all come from one file.
@@ -73,29 +73,36 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning className={`${figtree.variable} ${bricolage.variable} scroll-smooth`}>
       <head>
-        {/* Apply theme synchronously before first paint — prevents flash */}
+        {/* Apply theme synchronously before first paint (prevents a flash). The admin login
+            page is always light, whatever the saved preference (see src/lib/theme.tsx). */}
         <script
           dangerouslySetInnerHTML={{
             // Also applies the admin's cached text size and frame color (src/lib/preferences.ts,
             // PreferencesProvider) on /admin, so they are right on the first paint too.
-            __html: `(function(){var d=document.documentElement;var t=localStorage.getItem('theme')||'dark';if(t==='system')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';if(t==='dark')d.classList.add('dark');d.setAttribute('data-theme',t);if(location.pathname.indexOf('/admin')!==0)return;try{var p=JSON.parse(localStorage.getItem('lodgebit-prefs')||'{}');if(p.textSize)d.setAttribute('data-text-size',p.textSize);if(p.pageBackground)d.setAttribute('data-page-bg',p.pageBackground);}catch(e){}})();`,
+            __html: `(function(){var d=document.documentElement;var t=localStorage.getItem('theme')||'dark';if(t==='system')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';if(location.pathname.indexOf('/admin/login')===0)t='light';if(t==='dark')d.classList.add('dark');d.setAttribute('data-theme',t);if(location.pathname.indexOf('/admin')!==0)return;try{var p=JSON.parse(localStorage.getItem('lodgebit-prefs')||'{}');if(p.textSize)d.setAttribute('data-text-size',p.textSize);if(p.pageBackground)d.setAttribute('data-page-bg',p.pageBackground);}catch(e){}})();`,
           }}
         />
       </head>
       <body className="font-sans antialiased" suppressHydrationWarning>
         {/* Initial-load preloader: the Lodgebit mark full screen over the app background, so
             the first render never flashes. Plain HTML plus an inline script, so it works before
-            React hydrates: outside /admin it is pinned light (the guest site is always light);
-            on window load it fades out (200ms) and is then set to display:none. It stays in the
-            DOM: React rendered it, and removing it behind React's back breaks later updates. */}
+            React hydrates: outside /admin and on /admin/login it is pinned light (the guest site
+            and the login page are always light). It fades out (200ms) and is then set to
+            display:none as soon as React has mounted (PreloaderDismiss); the inline script's
+            hide on window load is the fallback when JavaScript fails. It stays in the DOM:
+            React rendered it, and removing it behind React's back breaks later updates. */}
         <div id="page-preloader" className="lb-overlay" style={{ zIndex: 99999 }} suppressHydrationWarning>
           <Preloader />
         </div>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){var el=document.getElementById('page-preloader');if(!el)return;if(location.pathname.indexOf('/admin')!==0)el.setAttribute('data-mode','light');function hide(){el.setAttribute('data-hidden','');setTimeout(function(){el.style.display='none';},250);}function later(){requestAnimationFrame(function(){requestAnimationFrame(hide);});}if(document.readyState==='complete'){later();}else{window.addEventListener('load',later);}})();`,
+            __html: `(function(){var el=document.getElementById('page-preloader');if(!el)return;if(location.pathname.indexOf('/admin')!==0||location.pathname.indexOf('/admin/login')===0)el.setAttribute('data-mode','light');function hide(){var n=document.getElementById('page-preloader');if(!n)return;n.setAttribute('data-hidden','');setTimeout(function(){n.style.display='none';},250);}function later(){requestAnimationFrame(function(){requestAnimationFrame(hide);});}if(document.readyState==='complete'){later();}else{window.addEventListener('load',later);}})();`,
           }}
         />
+        {/* Hides #page-preloader once React has mounted (also after a client re-render), so a
+            slow or hanging request cannot keep "Loading..." up. Dev: drops stale service workers. */}
+        <PreloaderDismiss />
+        <DevServiceWorkerReset />
         <PaceLoader />
         <Providers>{children}</Providers>
       </body>

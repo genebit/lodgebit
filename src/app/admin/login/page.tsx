@@ -2,14 +2,16 @@
 
 /*
  * Responsive contract (admin sign in, outside the admin shell):
- * - Phones and tablets (<lg): one full-height column (min-h-[100dvh]), logo, heading, Google
- *   button, "or" divider and the email/password form in a 400px column; large touch targets.
- * - lg+: split layout; the product illustration sits on a muted surface on the left and the
- *   same form column is centered on the right.
+ * - Phones and tablets (<lg): a short LoginShowcase banner (clamp 200-320px, inset 12px,
+ *   rounded) above one column with logo, heading, Google button, "or" divider and the
+ *   email/password form in a 400px column; large touch targets.
+ * - lg+: split layout; LoginShowcase (an isometric desk of real Lodgebit screens around a
+ *   laptop, a tablet and a phone) sits in a rounded card (32px radius, 16px inset) filling the
+ *   left half, with the pitch bottom-left; the same form column is centered on the right.
  */
 
-import Image from "next/image";
 import { BrandLogo } from "@/components/BrandLogo";
+import { LoginShowcase } from "@/components/admin/LoginShowcase";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
@@ -86,28 +88,25 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="grid min-h-[100dvh] grid-cols-1 bg-card lg:grid-cols-2">
-      {/* Desktop-only showcase panel: the product illustration on the body surface. */}
-      <div className="hidden flex-col items-center justify-center gap-10 border-r border-border bg-background p-12 lg:flex">
-        <Image
-          src="/images/illustration/lodgebit-illustration.png"
-          alt="Lodgebit dashboard preview"
-          width={1773}
-          height={1183}
-          priority
-          className="h-auto w-full max-w-[560px]"
-        />
-        <div className="flex max-w-sm flex-col gap-2">
-          <Heading level={2} justify="center" textWrap="balance" className="font-display text-[1.75rem]">
-            Manage your properties with ease
-          </Heading>
-          <Text as="p" display="block" color="secondary" justify="center" textWrap="pretty">
-            Track bookings, scan contracts, and keep everything in one place.
-          </Text>
+    <main className="grid min-h-[100dvh] grid-cols-1 grid-rows-[auto_1fr] bg-card lg:grid-cols-2 lg:grid-rows-1">
+      {/* Showcase: an isometric desk of real Lodgebit screens around a laptop (LoginShowcase).
+          Below lg a short rounded banner above the form; from lg a rounded card filling the
+          left half (16px inset), with the pitch on a fade at the bottom. */}
+      <div className="relative mx-3 mt-3 h-[clamp(200px,30svh,320px)] overflow-hidden rounded-[24px] bg-background lg:m-4 lg:h-auto lg:rounded-[32px]">
+        <LoginShowcase className="absolute inset-0" />
+        <div className="absolute inset-x-0 bottom-0 hidden bg-gradient-to-t from-[var(--color-background-body)] from-35% to-transparent px-12 pt-28 pb-12 lg:block">
+          <div className="flex max-w-md flex-col gap-2">
+            <Heading level={2} textWrap="balance" className="font-display text-[2rem] leading-tight">
+              Manage your properties with ease
+            </Heading>
+            <Text as="p" display="block" color="secondary" textWrap="pretty">
+              Track bookings, scan contracts, and keep everything in one place.
+            </Text>
+          </div>
         </div>
       </div>
 
-      <div className="flex flex-col justify-center px-5 py-10 sm:px-8">
+      <div className="flex flex-col justify-start px-5 pt-8 pb-8 sm:px-8 lg:justify-center lg:py-10">
         <div className="mx-auto flex w-full max-w-[400px] flex-col gap-8">
           <div className="flex flex-col gap-4">
             <span role="img" aria-label="Lodgebit" className="self-start">
