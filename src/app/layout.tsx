@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import "./layers.css"; // must be first: declares the cascade-layer order for Tailwind + Astryx
 import "./globals.css";
+import { cookies } from "next/headers";
 import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import Providers from "@/providers";
 import PaceLoader from "@/components/PaceLoader";
 import { DevServiceWorkerReset, Preloader, PreloaderDismiss } from "@/components/Preloader";
+import { THEME_COOKIE, parseThemeCookie } from "@/lib/theme-cookie";
 
 // Base font for all UI text and the wordmark (wired into the Astryx theme's
 // --font-family-body token). Variable, so 500/600/700/800 all come from one file.
@@ -65,13 +67,21 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // The light/dark mode this browser last showed (src/lib/theme-cookie.ts), so the server
+  // renders the Astryx theme and <html> in that mode and nothing flips after hydration.
+  const serverTheme = parseThemeCookie((await cookies()).get(THEME_COOKIE)?.value);
   return (
-    <html lang="en" suppressHydrationWarning className={`${figtree.variable} ${bricolage.variable} scroll-smooth`}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      data-theme={serverTheme}
+      className={`${figtree.variable} ${bricolage.variable} scroll-smooth${serverTheme === "dark" ? " dark" : ""}`}
+    >
       <head>
         {/* Apply theme synchronously before first paint (prevents a flash). The admin login
             page is always light, whatever the saved preference (see src/lib/theme.tsx). */}
@@ -79,7 +89,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             // Also applies the admin's cached text size and frame color (src/lib/preferences.ts,
             // PreferencesProvider) on /admin, so they are right on the first paint too.
-            __html: `(function(){var d=document.documentElement;var t=localStorage.getItem('theme')||'dark';if(t==='system')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';if(location.pathname.indexOf('/admin/login')===0)t='light';if(t==='dark')d.classList.add('dark');d.setAttribute('data-theme',t);if(location.pathname.indexOf('/admin')!==0)return;try{var p=JSON.parse(localStorage.getItem('lodgebit-prefs')||'{}');if(p.textSize)d.setAttribute('data-text-size',p.textSize);if(p.pageBackground)d.setAttribute('data-page-bg',p.pageBackground);}catch(e){}})();`,
+            __html: `(function(){var d=document.documentElement;var t=localStorage.getItem('theme')||'dark';if(t==='system')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';if(location.pathname.indexOf('/admin/login')===0)t='light';d.classList.toggle('dark',t==='dark');d.setAttribute('data-theme',t);if(location.pathname.indexOf('/admin')!==0)return;try{var p=JSON.parse(localStorage.getItem('lodgebit-prefs')||'{}');if(p.textSize)d.setAttribute('data-text-size',p.textSize);if(p.pageBackground)d.setAttribute('data-page-bg',p.pageBackground);}catch(e){}})();`,
           }}
         />
       </head>
@@ -104,7 +114,7 @@ export default function RootLayout({
         <PreloaderDismiss />
         <DevServiceWorkerReset />
         <PaceLoader />
-        <Providers>{children}</Providers>
+        <Providers serverTheme={serverTheme}>{children}</Providers>
       </body>
     </html>
   );
