@@ -72,9 +72,8 @@
   }
 }
 
-/* Display face for big main headings: Playfair Display italic. In the utilities layer so it
-   wins over Astryx Heading styles. Extra line-height and a bottom reserve keep italic
-   descenders (y g j p q) from clipping. */
+/* Display face for big main headings: Bricolage Grotesque, semibold and tightly tracked. In
+   the utilities layer so it wins over Astryx Heading styles. */
 @layer utilities {
   /* Sticky bulk-action bar: the theme's dark-mode "med" elevation (up to 50% black plus a
      bright inner outline) reads too heavy on Mirage, so dark mode gets a soft lift instead.
@@ -95,12 +94,12 @@
   }
 
   .font-display {
-    font-family: var(--font-playfair), Georgia, "Times New Roman", serif;
-    font-style: italic;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-    line-height: 1.15;
-    padding-bottom: 0.08em;
+    font-family: var(--font-display), var(--font-gabarito), system-ui, sans-serif;
+    font-style: normal;
+    font-weight: 600;
+    font-optical-sizing: auto;
+    letter-spacing: -0.025em;
+    line-height: 1.08;
   }
 }
 

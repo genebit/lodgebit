@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./layers.css"; // must be first: declares the cascade-layer order for Tailwind + Astryx
 import "./globals.css";
-import { Gabarito, Playfair_Display } from "next/font/google";
+import { Bricolage_Grotesque, Gabarito } from "next/font/google";
 import Providers from "@/providers";
 import PaceLoader from "@/components/PaceLoader";
 
@@ -12,12 +12,12 @@ const gabarito = Gabarito({
   display: "swap",
 });
 
-// Display font: Playfair Display italic, only for big main headings (`.font-display`).
-const playfair = Playfair_Display({
-  variable: "--font-playfair",
+// Display font: Bricolage Grotesque, only for big main headings (`.font-display`). Variable
+// (weight and optical size), so large headings get its display-size letterforms.
+const bricolage = Bricolage_Grotesque({
+  variable: "--font-display",
   subsets: ["latin"],
-  style: ["italic"],
-  weight: ["500", "600"],
+  axes: ["opsz"],
   display: "swap",
 });
 
@@ -64,7 +64,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${gabarito.variable} ${playfair.variable} scroll-smooth`}>
+    <html lang="en" suppressHydrationWarning className={`${gabarito.variable} ${bricolage.variable} scroll-smooth`}>
       <head>
         <link rel="apple-touch-icon" href="/favicon/apple-touch-icon.png" />
         {/* Apply theme synchronously before first paint — prevents flash */}
